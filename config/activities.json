@@ -1,0 +1,363 @@
+{
+  "catalog_version": 1,
+  "updated_at": 1795139466,
+  "seasons": [
+    {
+      "id": "season_02",
+      "number": 2,
+      "name": "感恩季"
+    },
+    {
+      "id": "season_03",
+      "number": 3,
+      "name": "追光季"
+    },
+    {
+      "id": "season_04",
+      "number": 4,
+      "name": "归属季"
+    },
+    {
+      "id": "season_05",
+      "number": 5,
+      "name": "音韵季"
+    },
+    {
+      "id": "season_06",
+      "number": 6,
+      "name": "魔法季"
+    },
+    {
+      "id": "season_07",
+      "number": 7,
+      "name": "圣岛季"
+    },
+    {
+      "id": "season_08",
+      "number": 8,
+      "name": "预言季"
+    },
+    {
+      "id": "season_09",
+      "number": 9,
+      "name": "梦想季"
+    },
+    {
+      "id": "season_10",
+      "number": 10,
+      "name": "重组季"
+    },
+    {
+      "id": "season_11",
+      "number": 11,
+      "name": "小王子季"
+    },
+    {
+      "id": "season_12",
+      "number": 12,
+      "name": "飞翔季"
+    },
+    {
+      "id": "season_13",
+      "number": 13,
+      "name": "深渊季"
+    }
+  ],
+  "events": [
+    {
+      "id": "global_daysoffortune",
+      "name": "春节·祥瑞",
+      "min_season": 4
+    },
+    {
+      "id": "global_daysoffortune_dragondance",
+      "name": "春节·舞龙",
+      "min_season": 12
+    },
+    {
+      "id": "global_daysoffortune_dumpling",
+      "name": "春节·饺子",
+      "min_season": 12
+    },
+    {
+      "id": "global_daysoffortune_stall",
+      "name": "春节·摊位",
+      "min_season": 12
+    },
+    {
+      "id": "global_valentines_day",
+      "name": "情人节",
+      "min_season": 4
+    },
+    {
+      "id": "global_daysoflove",
+      "name": "情人节·新版",
+      "min_season": 12
+    },
+    {
+      "id": "global_bloom",
+      "name": "花憩节",
+      "min_season": 9
+    },
+    {
+      "id": "global_bloom_shop",
+      "name": "花憩节·商店",
+      "min_season": 9
+    },
+    {
+      "id": "global_bloom_sakura_fall",
+      "name": "花憩节·樱花",
+      "min_season": 9
+    },
+    {
+      "id": "global_rainbow",
+      "name": "彩虹节",
+      "min_season": 9
+    },
+    {
+      "id": "global_halloween",
+      "name": "万圣节",
+      "min_season": 7
+    },
+    {
+      "id": "global_feast",
+      "name": "宴会节",
+      "min_season": 7
+    },
+    {
+      "id": "global_feast_storefronts",
+      "name": "宴会节·商店",
+      "min_season": 12
+    },
+    {
+      "id": "global_feast_wonderland",
+      "name": "宴会节·奇境",
+      "min_season": 12
+    },
+    {
+      "id": "global_nature_geyser",
+      "name": "海洋节·间歇泉",
+      "min_season": 9
+    },
+    {
+      "id": "global_nature_2023",
+      "name": "海洋节·2023",
+      "min_season": 12
+    },
+    {
+      "id": "global_nature_2024",
+      "name": "海洋节·2024",
+      "min_season": 13
+    },
+    {
+      "id": "global_summer",
+      "name": "夏日节",
+      "min_season": 10
+    },
+    {
+      "id": "global_spring",
+      "name": "春日节",
+      "min_season": 12
+    },
+    {
+      "id": "global_sky_anniversary",
+      "name": "周年庆",
+      "min_season": 10
+    },
+    {
+      "id": "global_skyfest",
+      "name": "天空节",
+      "min_season": 13
+    },
+    {
+      "id": "global_aurora",
+      "name": "极光季联动",
+      "min_season": 13
+    },
+    {
+      "id": "global_musicshop",
+      "name": "音乐商店",
+      "min_season": 10
+    },
+    {
+      "id": "global_musicshop_sale",
+      "name": "音乐商店·促销",
+      "min_season": 10
+    },
+    {
+      "id": "global_competition",
+      "name": "竞技节",
+      "min_season": 13
+    },
+    {
+      "id": "global_fireworks",
+      "name": "烟花节",
+      "min_season": 12
+    },
+    {
+      "id": "global_cafe",
+      "name": "咖啡厅",
+      "min_season": 12
+    },
+    {
+      "id": "global_cafe_open",
+      "name": "咖啡厅·开业",
+      "min_season": 12
+    },
+    {
+      "id": "global_treasure",
+      "name": "宝藏节",
+      "min_season": 13
+    },
+    {
+      "id": "global_fashion",
+      "name": "时尚节",
+      "min_season": 13
+    },
+    {
+      "id": "global_personality",
+      "name": "性格节",
+      "min_season": 13
+    },
+    {
+      "id": "global_newyear_firework_interval",
+      "name": "新年烟花",
+      "min_season": 2
+    },
+    {
+      "id": "global_double_hearts",
+      "name": "双倍心火",
+      "min_season": 9
+    },
+    {
+      "id": "global_qixi_couple",
+      "name": "七夕",
+      "min_season": 10
+    },
+    {
+      "id": "global_violin",
+      "name": "小提琴",
+      "min_season": 10
+    },
+    {
+      "id": "global_moonlight",
+      "name": "月光节",
+      "min_season": 10
+    },
+    {
+      "id": "global_merchandise_live",
+      "name": "周边直播",
+      "min_season": 12
+    },
+    {
+      "id": "global_merchandise_sleep",
+      "name": "周边·休眠",
+      "min_season": 12
+    },
+    {
+      "id": "global_rosegarden_forever",
+      "name": "玫瑰园",
+      "min_season": 9
+    },
+    {
+      "id": "global_ball_beach",
+      "name": "沙滩球",
+      "min_season": 9
+    },
+    {
+      "id": "global_stadium_seat",
+      "name": "看台座位",
+      "min_season": 9
+    },
+    {
+      "id": "global_transcendent_traveler",
+      "name": "超越旅行者",
+      "min_season": 10
+    },
+    {
+      "id": "visiting_vendor_showdance",
+      "name": "旅行先祖·展示舞",
+      "min_season": 9
+    },
+    {
+      "id": "global_newyear_firework",
+      "name": "新年烟花·遇境",
+      "min_season": 2
+    }
+  ],
+  "settings": {
+    "global": {
+      "season": {
+        "enabled": false,
+        "id": "season_04",
+        "start": 0,
+        "end": 0
+      },
+      "events": {
+        "global_newyear_firework": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        },
+        "global_newyear_firework_interval": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        },
+        "global_daysoffortune": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        },
+        "global_daysoffortune_dragondance": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        },
+        "global_daysoffortune_dumpling": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        },
+        "global_daysoffortune_stall": {
+          "enabled": true,
+          "start": 0,
+          "end": 0
+        }
+      }
+    },
+    "versions": {
+      "0.13.4": {
+        "season": {
+          "enabled": true,
+          "id": "season_05",
+          "start": 0,
+          "end": 0
+        },
+        "events": {
+          "global_bloom": {
+            "enabled": true,
+            "start": 0,
+            "end": 0
+          },
+          "global_bloom_shop": {
+            "enabled": true,
+            "start": 0,
+            "end": 0
+          },
+          "global_bloom_sakura_fall": {
+            "enabled": true,
+            "start": 0,
+            "end": 0
+          },
+          "global_double_hearts": {
+            "enabled": true,
+            "start": 0,
+            "end": 0
+          }
+        }
+      }
+    }
+  },
+  "updated_by": "XiaoYao"
+}

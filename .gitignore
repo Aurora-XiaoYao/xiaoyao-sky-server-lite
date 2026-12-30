@@ -1,0 +1,31 @@
+# ---- release binaries (upload to GitHub Releases, not the repo) ----
+/xy-sky-server.exe
+/xy-sky-win-x64.zip
+/SHA256SUMS.txt
+/dist/
+
+# ---- runtime state / logs ----
+/logs/
+/state.json
+/data/sessions.json
+/data/auth_users.json
+/data/userdata_store.json
+/data/friend_active.json
+/data/feeds.json
+/data/geonotes.json
+/data/recordings.json
+/data/update_files/
+/data/*.jsonl
+/data/update_signing_key.pem
+/data/update_signing_public.pem
+
+# ---- real secrets ----
+/config/xy_auth_secret.txt
+
+# ---- editor / OS ----
+.DS_Store
+Thumbs.db
+*.log
+
+# launcher ships inside xy-sky-win-x64.zip
+/start.bat

@@ -1,0 +1,24 @@
+{
+ "enabled": true,
+ "subject": "欢迎来到天空王国",
+ "body": "你已启动 {n} 次本服务端。\n欢迎体验《光·遇》自建服务端，祝你玩得开心。\n\n聊天框输入 !help 查看可用命令。",
+ "milestones": [
+  2,
+  10,
+  50
+ ],
+ "remove_after_seen": true,
+ "from": "00000000-0000-0000-0000-000000000000",
+ "type": "event",
+ "expires_days": 30,
+ "links": [],
+ "starter_mail": {
+  "enabled": true,
+  "subject": "XiaoYao_Sky",
+  "body": "XiaoYao_Sky\n这封信只发一次。聊天框输入命令（英文 ! 开头）立刻生效，刷到的东西永久进存档；成功会在屏幕下方弹中文提示：\n\n!all      全物品\n!money    全货币（默认 9999；!money 0 归零）\n!magic    全魔法（默认 9999；!magic 0 清空）\n!wing     全光翼\n!map      全地图进度（重进遇境后生效）\n!clear    清空刷出的全部东西（恢复白板）\n!clear money/magic/wing/map/items  单独清空对应项\n!help     再看一遍本表\n\n想自己定数量就加空格，比如：!money 5000 / !magic 999 / !magic 蜡烛 10\n\n\n　　　　　　　　　　　　　　　　　- Aurora_Sky",
+  "from": "00000000-0000-0000-0000-000000000000",
+  "type": "event",
+  "expires_days": 30,
+  "links": []
+ }
+}

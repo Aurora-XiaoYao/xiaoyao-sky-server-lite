@@ -1,0 +1,132 @@
+<h1 align="center">XiaoYao Sky Server · Rust Public Lite</h1>
+
+<p align="center">
+  A Rust game server for <em>Sky: Children of the Light</em>
+  <br>
+  <sub>The source is not public. This repo holds the config, static data, docs and release notes.</sub>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Rust-1.98-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/HTTP-Axum%200.8-6f42c1?style=flat-square" alt="Axum 0.8">
+  <img src="https://img.shields.io/badge/WebSocket-Tokio-111111?style=flat-square" alt="WebSocket">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square" alt="Windows x64">
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README_zh.md">中文</a>
+</p>
+
+---
+
+## What it is
+
+XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.16.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings, message boats and starter chat commands all live in one process. The client talks to it over HTTP and WebSocket.
+
+The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
+
+- One executable, listening on `0.0.0.0:5557` by default.
+- Account create/login, `/account/*` game endpoints, player WebSocket at `/account/ws`.
+- Multi-version static content via `config/versions.json` + `data/<version>/`.
+- Hot-reloadable content under `data/` (shops, quests, events, MOTD, mail, starter commands).
+- Optional minimal vendorsdk compatibility (`/internal/vendorsdk/v3/*`).
+- Optional update manifest and `sig_cert` signing (`/client/update/latest`, `/client/seed`).
+
+
+> This is an independent community project, not affiliated with or endorsed by thatgamecompany or NetEase. Check that your client resources, deployment and usage are allowed in your situation.
+
+## Quick start
+
+The release binary is built for Windows x64 and bundles everything it needs; no Rust or other runtime is required.
+
+1. Clone this repo (or obtain `config/`, `data/` and `responses/`).
+2. Download `xy-sky-win-x64.zip` from Releases and extract it into the repo root: `xy-sky-server.exe` and `license.dat` must sit next to `config/`.
+3. Keep `license.server` in `config/config.json` pointed at the publisher's authorization service; for local runs see [Startup authorization](docs/en/license.md).
+4. Edit `config/config.json` if needed (port, game address, logging, etc.).
+5. Run `xy-sky-server.exe` (or double-click `start.bat` on Windows).
+
+It listens on `5557` by default. Open <http://localhost:5557/> — you should get `{"result":"ok"}`.
+
+```bash
+curl http://127.0.0.1:5557/
+# {"result":"ok"}
+```
+
+> Every startup performs two checks: `license.dat` verifies the executable SHA-256 locally (a modified exe refuses to start), then the exe requests a signed authorization token from `license.server`. Denial, timeout or an unreachable server exits before binding the port.
+
+To expose it to real clients you normally need a domain, a certificate and a reverse proxy; multiplayer additionally needs a separate UDP server. See [Public deployment](docs/en/deployment.md).
+
+
+## Configuration
+
+The three fields you are most likely to change in `config/config.json`:
+
+```json
+{
+  "host": "0.0.0.0",
+  "port": 5557,
+  "game_uri": "127.0.0.1:27110"
+}
+```
+
+- `host` / `port`: HTTP and WebSocket listen address (default `0.0.0.0:5557`).
+- `game_uri`: multiplayer address (ENet/UDP) returned to clients. This lite build does not ship UDP; leave the placeholder or point it at your own UDP backend.
+- `data_dir`, `responses_dir`, `versions_file` and other paths are configurable; relative paths are resolved from the program directory.
+- See [Configuration](docs/en/configuration/README.md) for every field.
+
+Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir` and `game_uri`. The public repo sets every `game_uri` to the `127.0.0.1:27110` placeholder; change it for your deployment.
+
+## Client signing (optional)
+
+- **Stock clients** work without any signing key. The default `data/update.json` has an empty manifest, so `sig_cert` / `seed_sig` are empty and the updater skips updates.
+- **Custom clients with `HotSig` (embedded RSA public key) or vendorsdk verification** need a private key matching that public key at `data/update_signing_key.pem` (PKCS#8 PEM). This repository ships **no private keys**; never commit a production key.
+- `/internal/vendorsdk/v3/*` only provides minimal compatibility responses.
+- To host a hot-update module, edit `data/update.json` and place files in `data/update_files/`; `sig_cert` is computed from `data/update_signing_key.pem`, or omitted when the key file is missing.
+
+## Docs
+
+| Doc | What's in it |
+| --- | --- |
+| [Getting started](docs/en/getting-started.md) | Requirements, layout, first run, troubleshooting |
+| [Public deployment](docs/en/deployment.md) | Domains, reverse proxy, HTTPS, WebSocket, UDP notes |
+| [Configuration](docs/en/configuration/README.md) | `config.json` fields, CLI flags, version registry |
+| [Static content](docs/en/content.md) | What is under `data/` and `responses/` and how to edit it |
+| [Startup authorization](docs/en/license.md) | `license.dat` integrity check, online authorization protocol and service |
+| [Compatibility](docs/en/compatibility.md) | Supported client versions, kept/removed endpoints, minimal vendorsdk shim |
+
+中文文档：[docs/README.md](docs/README.md)
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Rust 1.98 (edition 2021) |
+| HTTP | Axum 0.8 |
+| WebSocket | Axum WebSocket / Tokio |
+| Storage | In-memory state + atomic JSON snapshots (`state.json` + `data/`) |
+| Config | JSON |
+| Release build | Rust release build |
+
+## Status
+
+The public lite build provides TCP/HTTP (with WebSocket) game endpoints for login, entering realms, chat, commands, shops and quests. Other components are not part of this package.
+
+## Community
+
+Thanks to the [That Sky Project](https://github.com/that-sky-project) community for engine research and protocol notes. This project is not an official project of that organization; read their repo notes before using their work.
+
+## Disclaimer
+
+This and related projects are independent community projects. They are not official products of thatgamecompany or *Sky: Children of the Light*. You are responsible for how you use the client, game resources, protocols and this project.
+
+## License
+
+- Repository content (config, static data templates, docs): [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) — source-available, not OSI-approved open source; everyone including companies may use it commercially, while Anthropic/Claude and affiliates are excluded and may not train on or evaluate it
+- Release binary: see [EULA.txt](EULA.txt)
+- License text based on MITNC-1.0 from [the-shop/mitnc](https://github.com/the-shop/mitnc).
+
+---
+
+<p align="center">
+  <sub>Made with ❤️ for the Sky server community</sub>
+</p>

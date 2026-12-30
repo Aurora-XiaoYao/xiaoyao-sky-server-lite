@@ -1,0 +1,27 @@
+{
+  "_readme": "公开精简版配置：只监听 TCP/HTTP（含 WebSocket）。相对路径都以程序所在目录（或 --root）为基准。字段说明见 docs/zh/configuration/config.md。",
+  "host": "0.0.0.0",
+  "port": 5557,
+  "backlog": 4096,
+  "game_uri": "127.0.0.1:27110",
+  "state_file": "state.json",
+  "sessions_file": "data/sessions.json",
+  "auth_store": "data/auth_users.json",
+  "data_dir": "data",
+  "responses_dir": "responses",
+  "config_dir": "config",
+  "versions_file": "config/versions.json",
+  "xy_secret_file": "config/xy_auth_secret.txt",
+  "log_dir": "logs",
+  "body_budget": 40000,
+  "body_hard_max": 200000,
+  "magic_max": 64,
+  "events_max": 128,
+  "emit_fake_ws_fields": false,
+  "record_raw": false,
+  "request_log": true,
+  "license": {
+    "server": "https://alpha-beta-1.h404dfcfc.nyat.app:13985/lite/authorize",
+    "timeout_ms": 6000
+  }
+}

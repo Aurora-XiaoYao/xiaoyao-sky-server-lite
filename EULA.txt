@@ -1,0 +1,19 @@
+XiaoYao Sky Server (Rust, Public Lite) - End User License Agreement
+
+1. This package distributes a compiled executable of the TCP/HTTP game server
+   only. The source code of the executable is not published.
+2. You may run the executable for personal or community servers and modify
+   the configuration and static data files provided in this repository.
+3. You may not reverse engineer, decompile, disassemble, unpack, patch, or
+   attempt to extract the source code of the executable, except to the extent
+   permitted by applicable law.
+4. You may not sell, rent, sublicense, or redistribute the executable as a
+   standalone product or behind a paid download without written permission
+   from the author.
+5. This is an independent community project and is not affiliated with,
+   endorsed by, or sponsored by thatgamecompany or NetEase. The game client,
+   game resources and trademarks belong to their respective owners. You are
+   responsible for how you use this software and any client modifications.
+6. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE AUTHOR
+   IS NOT LIABLE FOR ANY DAMAGES, DATA LOSS, ACCOUNT ACTIONS OR LEGAL CLAIMS
+   ARISING FROM USE OF THIS SOFTWARE.

@@ -1,0 +1,281 @@
+{
+ "comment": "Sky-Full 多版本注册表：按客户端 UA 匹配，每个版本各自使用对应的资源与数据目录。改完保存即可热加载。",
+ "comment_iap_max_items": "iap_max_items = 客户端 AccountIAPList 固定数组上限，来自 libBootloader.so AccountIAPList::OnSync 的 cmp 立即数；超过会写爆数组（0.9.7 SIGSEGV / 0.12.2 ASSERT Commerce.cpp:249）。0.15.5 未取到符号，保守取 46；0.16.0 已验证 64 件稳定。",
+ "default_version": "0.9.7",
+ "versions": [
+  {
+   "id": "0.2.5",
+   "build": 107125,
+   "enabled": true,
+   "ua_regex": "0\\.3\\.7[^0-9]*(\\d{4,})",
+   "resource_list": "default",
+   "data_dir": "0.2.5",
+   "iap_max_items": 24,
+   "body_budget": 78000,
+   "game_uri": "127.0.0.1:27110",
+   "features": {
+    "pre_release_build": true
+   },
+   "notes": "iOS 0.3.7 Light Awaits (decrypted); id intentionally 0.2.5 so the early-beta response branches apply. accountDomain patched to 13985.",
+   "ugc_events": []
+  },
+  {
+   "id": "0.2.5",
+   "build": 103237,
+   "enabled": true,
+   "ua_regex": "(?:tgc/103237|0\\.2\\.5[^0-9]*(\\d{4,}))",
+   "resource_list": "default",
+   "data_dir": "0.2.5",
+   "iap_max_items": 24,
+   "body_budget": 78000,
+   "game_uri": "127.0.0.1:27110",
+   "features": {
+    "pre_release_build": true
+   },
+   "notes": "iOS 0.2.5 (103237) 经 IOS2Android i2a 移植；服务端适配未实测，先按独立版本档案接入",
+   "ugc_events": []
+  },
+  {
+   "id": "0.8.3",
+   "build": 146282,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.8\\.3\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.8.3",
+   "iap_max_items": 24,
+   "body_budget": 78000,
+   "current_season": 4,
+   "game_uri": "127.0.0.1:27110",
+   "features": {
+    "pre_release_build": true,
+    "constellation_group_style": "legacy",
+    "friend_pages_separate": true
+   },
+   "notes": "安卓国际服上线前新加坡/日本小范围测试包，音韵季世代；官方包名 com.tgc.sky.android",
+   "ugc_events": []
+  },
+  {
+   "id": "0.9.1",
+   "build": 148626,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.9\\.1\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.9.1",
+   "iap_max_items": 24,
+   "game_uri": "127.0.0.1:27110",
+   "legacy_var_aliases": {},
+   "ugc_events": []
+  },
+  {
+   "id": "0.9.7",
+   "build": 150719,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.9\\.7\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.9.7",
+   "iap_max_items": 24,
+   "game_uri": "127.0.0.1:27110",
+   "legacy_var_aliases": {},
+   "ugc_events": [],
+   "current_season": 5
+  },
+  {
+   "id": "0.10.0",
+   "build": 151406,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.10\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.10.0",
+   "iap_max_items": 24,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": []
+  },
+  {
+   "id": "0.10.2",
+   "build": 152154,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.10\\.2\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.10.2",
+   "iap_max_items": 24,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": []
+  },
+  {
+   "id": "0.11.0",
+   "build": 155436,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.11\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.11.0",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.11.1",
+   "build": 155668,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.11\\.1\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.11.1",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.11.4",
+   "build": 157539,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.11\\.4\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.11.4",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.12.1",
+   "build": 159536,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.12\\.1\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.12.1",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.12.2",
+   "build": 160278,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.12\\.2\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.12.2",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.12.3",
+   "build": 161422,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.12\\.3\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.12.3",
+   "iap_max_items": 32,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.13.3",
+   "build": 165938,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.13\\.3\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.13.3",
+   "iap_max_items": 34,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.13.4",
+   "build": 169938,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.13\\.4\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.13.4",
+   "iap_max_items": 42,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.14.5",
+   "build": 175117,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.14\\.5\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.14.5",
+   "iap_max_items": 42,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.15.1",
+   "build": 177980,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.15\\.1\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.15.1",
+   "iap_max_items": 46,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.15.5",
+   "build": 179644,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.15\\.5\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.15.5",
+   "iap_max_items": 46,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats"
+   ]
+  },
+  {
+   "id": "0.16.0",
+   "build": 182597,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.16\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.16.0",
+   "iap_max_items": 64,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.2.5",
+   "build": 104847,
+   "enabled": true,
+   "ua_regex": "0\\.3\\.0[^0-9]*(\\d{4,})",
+   "resource_list": "default",
+   "data_dir": "0.2.5",
+   "iap_max_items": 24,
+   "body_budget": 78000,
+   "game_uri": "127.0.0.1:27110",
+   "features": {
+    "pre_release_build": true
+   },
+   "notes": "iOS 0.3.0 Light Awaits (decrypted) smoke test; same early-beta branches as 0.3.7.",
+   "ugc_events": []
+  }
+ ],
+ "comment_legacy_var_aliases": "当某个高版本客户端确实读取旧协议键时，在此配置 新键->旧键 的映射，服务端同时下发两个键；0.9.x 客户端不读取这些键，留空即可。",
+ "comment_game_uri": "每个版本独立的联机地址（ENet/UDP）；公开精简版不含 UDP 服务端，可先保留本机占位或改成你自己的联机地址。",
+ "comment_data_dir": "data_dir = data/<版本>/ 下的判据表（collectibles/outfits/constellations/icons/images/anims/shop unlocks），服务端只下发该版本存在的名字。"
+}

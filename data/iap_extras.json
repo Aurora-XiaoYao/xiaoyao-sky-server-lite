@@ -1,0 +1,365 @@
+{
+ "comment": "0.8.3 全图鉴单件：内测服式全收集，按客户端 OutfitDefs 校验；图标必须是 0.8.3 已存在的 ImageRegion。",
+ "extras": [
+  {
+   "id": "XYBIRD",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "白鸟面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP02Bird",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP02Bird_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYDEER",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "鹿头面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP02Deer",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP02Deer_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYWEASEL",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "狗头面具（黄鼠狼）",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP02Weasel",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP02Weasel_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYFOX",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "狐狸面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP02Fox",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP02Fox_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYBULL",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "牛头面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP02Bull",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP02Bull_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYEARMUFFS",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季耳罩",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitHornAP04EarMuffs",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Horn_AP04EarMuffs"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYTUNEBAND",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季耳饰",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiMenuWingBuff",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Horn_TuneBand"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04NECK",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季项链",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiMenuSeasonCandle",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Neck_AP04Pendant"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP03NECK",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "归属季项链",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiMenuPrestigeCandle",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Neck_AP03Pendant"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYTGCAPE",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "TGC 蓝斗篷",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitCapeTGC",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Wing_ClassicOne_TGCBlue"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04CAPE",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季毕业礼斗篷",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitCapeAP04Adult",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Wing_AP04Adult_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04ELDER",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季长老斗篷",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitCapeAP04Elder",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Wing_AP04Elder_01"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04MASK",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季毕业礼面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP04Adult",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP04Adult"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04CHILD",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季幼年面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP04Child",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP04Child"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04BEARD",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季胡须面具",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitMaskAP04Beard",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Mask_AP04Beard"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYUMBRELLA",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "大伞",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitPropUmbrella",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Prop_Umbrella"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP03UMB",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "归属季大伞",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitPropAP03UmbrellaB",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Prop_AP03Umbrella_02"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04FIRE",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季篝火",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitPropAP04Bonfire",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Prop_AP04Bonfire"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04GTR",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季吉他",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitPropAP04Guitar",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Prop_AP04Guitar"
+   ],
+   "platforms": "*",
+   "giftable": false
+  },
+  {
+   "id": "XYAP04UKE",
+   "type": "Non-Consumable",
+   "tier": 40,
+   "name": "音韵季尤克里里",
+   "desc": "全图鉴 · 单件购买",
+   "icon": "UiOutfitPropAP04Ukulele",
+   "soundId": 8,
+   "currencyType": "candles",
+   "currencyCount": 0,
+   "currencyType2": "candles",
+   "currencyCount2": 0,
+   "unlocks": [
+    "CharSkyKid_Prop_AP04Ukulele"
+   ],
+   "platforms": "*",
+   "giftable": false
+  }
+ ]
+}

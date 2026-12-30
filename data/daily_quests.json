@@ -1,0 +1,20 @@
+{
+  "_note": "每日任务中控配置（照抄 Potato_Sky-Server\\Sky\\config\\game_control.json 的 daily_quests 段）。count = 每天抽几条；pool = 候选池。改这个文件会热更新，不用重启服务端。",
+  "count": 4,
+  "reward_season_candle": 1,
+  "reward_candle": 1,
+  "pool": [
+    { "daily_quest_def_id": "fetchlight_mind", "stat_type": "fetchlight_mind_count" },
+    { "daily_quest_def_id": "pickup_30_wax", "stat_type": "wax_pickup_count" },
+    { "daily_quest_def_id": "hug_someone", "stat_type": "non_unique_hug_count" },
+    { "daily_quest_def_id": "save_a_spirit_in_night", "stat_type": "night_collectibles_collected_count" },
+    { "daily_quest_def_id": "dotreasure_day_village_1", "stat_type": "do_treasure_count" },
+    { "daily_quest_def_id": "spirit_musicianrace3", "stat_type": "spirit_musicianrace" },
+    { "daily_quest_def_id": "touch_butterflies_butterflyfields", "stat_type": "touch_butterflies_butterflyfields_count" },
+    { "daily_quest_def_id": "spirit_flightguide2", "stat_type": "spirit_flightguide" },
+    { "daily_quest_def_id": "world_quest_rain_marching", "stat_type": "world_quest_rain_marching_count" },
+    { "daily_quest_def_id": "lightseeker3_rain_basecamp", "stat_type": "lightseeker_forest_count" },
+    { "daily_quest_def_id": "sunlight_photo_daily", "stat_type": "take_sunlight_photo" },
+    { "daily_quest_def_id": "dotreasure_day_village_2", "stat_type": "do_treasure_count" }
+  ]
+}

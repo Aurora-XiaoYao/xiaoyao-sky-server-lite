@@ -1,0 +1,113 @@
+{
+ "tutorial": {
+  "webRemote": 0,
+  "spaceSpellsViewed": 0,
+  "spaceShrinesViewed": 0,
+  "shout": 0,
+  "shop": 0,
+  "menu": 0,
+  "memorySpellsViewed": 0,
+  "memoryShrinesViewed": 0,
+  "lastTeleportHomeTime": 1166196784,
+  "lastJoinRandomGameTime": 3302663080,
+  "forge": 0,
+  "ff": 0,
+  "editmode": 0,
+  "diveMove": 0,
+  "dive": 0,
+  "buddyReq": 1,
+  "breath": 0
+ },
+ "revealedQuestTimes": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "recent_collectibles": [
+  3666569351,
+  3325034847,
+  669089267
+ ],
+ "misc": {
+  "submitTutorialEvents": 0,
+  "preferredHomeLevel": 0
+ },
+ "menu": {
+  "nestWelcomeLevel": 0,
+  "friendConstellationPreferred": 0,
+  "emote_groups": [
+   {
+    "userEdited": 0,
+    "name": "Favorites",
+    "emotes": [
+     {
+      "type": 1,
+      "level": 1,
+      "id": 0
+     },
+     {
+      "type": 0,
+      "level": 0,
+      "id": 0
+     },
+     {
+      "type": 1,
+      "level": 1,
+      "id": 0
+     },
+     {
+      "type": 0,
+      "level": 0,
+      "id": 0
+     },
+     {
+      "type": 1,
+      "level": 1,
+      "id": 0
+     },
+     {
+      "type": 0,
+      "level": 0,
+      "id": 0
+     },
+     {
+      "type": 0,
+      "level": 0,
+      "id": 0
+     },
+     {
+      "type": 0,
+      "level": 0,
+      "id": 0
+     }
+    ]
+   }
+  ]
+ },
+ "elder_item_ids": [
+  850155893,
+  776944197,
+  4247878009
+ ],
+ "elder_item_hps": [
+  4,
+  3,
+  4
+ ],
+ "achievements": {
+  "daily_quests_reward_given": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "daily_quests_interaction_epoch_time": 0,
+  "daily_quests_activated": [
+   false,
+   false,
+   false,
+   false
+  ]
+ }
+}

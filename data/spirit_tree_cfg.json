@@ -1,0 +1,9 @@
+{
+  "_comment": "先祖树（/account/get_spirit_shops）热加载配置，每请求重读，改完即时生效不用重启。★ 本文件必须是无 BOM 的 UTF-8。",
+  "_why_budget": "客户端 HTTP 输出缓冲闸门。README.md:291 实测「0.23.6 上 get_spirit_shops 85913 能过」；土豆锚点：165445 字节会把 0.20~0.25 那一档打崩、126708 能走、81354 正常。",
+  "_curve": "80000->完整52(星座34) / 86000->57(38) / 100000->66(48) / 120000->81(61) / 130000->87(68) / 150000->102(79) / 175000->112(94)",
+  "_rollback": "spirit_tree_cfg.json.bak_86000 是上一版；budget 改 80000 即退回最保守。",
+  "budget": 120000,
+  "order": "constellation",
+  "roots_fallback": true
+}

@@ -1,0 +1,53 @@
+{
+ "enabled": true,
+ "version": 1,
+ "since": 0,
+ "since_text": "public",
+ "legacy_users": [],
+ "starter_mail": true,
+ "commands_enabled": true,
+ "white_unlocks": [
+  "FinishedIntro",
+  "TempleFlowConstellationTutorial",
+  "completed_constellation_tut",
+  "SkyHubFirstArrival",
+  "HubRevealToSkyHub2",
+  "FirstSpiritGained",
+  "LearnedResume",
+  "GainedFlame",
+  "tutorial_shop",
+  "1stHub",
+  "first_loaded_CandleSpace"
+ ],
+ "white_status_unlocks": [
+  "FinishedIntro",
+  "TempleFlowConstellationTutorial",
+  "completed_constellation_tut",
+  "SkyHubFirstArrival",
+  "HubRevealToSkyHub2",
+  "FirstSpiritGained",
+  "LearnedResume",
+  "GainedFlame",
+  "tutorial_shop",
+  "1stHub",
+  "first_loaded_CandleSpace"
+ ],
+ "magic_alias": {
+  "蜡烛": "memory_candle",
+  "留影蜡烛": "memory_candle",
+  "纸船": "message_boat",
+  "灯笼": "message_lantern",
+  "莲花": "message_lotus",
+  "彩虹": "rainbow",
+  "能量": "energy",
+  "变大": "potion_growth_huge",
+  "变小": "potion_growth_tiny",
+  "发光": "glow_rainbow",
+  "蜡烛魔法": "memory_candle"
+ },
+ "white_wing_buffs": [
+  "l_Dawn_0"
+ ],
+ "dialog_delay": 10,
+ "dialog_retry": 24
+}

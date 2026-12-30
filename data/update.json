@@ -1,0 +1,11 @@
+{
+ "secret": "",
+ "manifest": {
+  "version": "",
+  "channel": "public",
+  "min_version": "0.8.3",
+  "published_at": "",
+  "files": [],
+  "note": "optional hot update manifest; see docs/zh/content.md"
+ }
+}

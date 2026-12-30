@@ -1,0 +1,2894 @@
+----------------------------------------------------------------------------------
+-- Enums (@NOTE: These must stay in sync with AnimationList.h)
+----------------------------------------------------------------------------------
+local kStateAnimation = 0
+local kActionAnimation = 1
+local kAdditiveAnimation = 2
+
+local kEaseLinear = 0
+local kEaseIn = 1 -- Slow -> Fast
+local kEaseOut = 2 -- Fast -> Slow
+local kEaseInOut = 3 -- Slow -> Fast -> Slow
+local kEaseOutIn = 4 -- Fast -> Slow -> Fast
+
+local PlayerType_All = 0
+local PlayerType_Local = 1
+local PlayerType_Remote = 2
+local PlayerType_Bot = 3
+
+----------------------------------------------------------------------------------
+-- Types
+----------------------------------------------------------------------------------
+AnimKeys = {
+	name = 1,        -- Name by which this animation can be referenced
+	sourceStart = 1, -- Start frame of this animation within the source file
+	sourceStop = 1,  -- Last frame of this animation within the source file (inclusive)
+	start = 1,       -- Start frame of this animation within the pack file
+	stop = 1,        -- Last frame of this animation within the pack file (inclusive)
+	source = 1,      -- Source file (.bx) which the first and last frames reference
+	animType = 1,    -- One of { "State", "Action", "Additive" }
+	speedMult = 1,   -- Framerate multiplier. 1.0 is default 30 FPS
+	mirrored = 1,    -- (Optional) Flip this animation across the X plane
+	sounds = 1,      -- (Optional) An array of Sounds. See sound() and SoundKeys.
+	rootMotionY = 1, -- (Optional) Remove root motion from Y
+	rootMotionXZ = 1,-- (Optional) Remove root motion from XZ
+	easingFunction = 1, -- (Optional) Blend in this animation using this type of easing function
+	easingPower = 1, -- (Optional) Power of the easing blend
+}
+
+SoundKeys = {
+	frame = 1,    -- Play the sound on this frame of the animation
+	effect = 1,   -- Name of the sound resource
+	minDist = 1,  -- (Optional) Start fading out at this distance
+	maxDist = 1,  -- (Optional) Completely faded out at this distance
+	boneName = 1, -- (Optional) Bone that this sound is "attached" to
+	player = 1,   -- (Optional) What kind of avatar should hear this. One of { "Local", "Remote", "All }
+	volume = 1,   -- (Optional) Oh, I think you know what this one does
+	is3D = 1,     -- (Optional) Does this sound have position data
+	isEmote = 1,  -- (Optional) Is this sound an emote sound
+}
+
+function anim( start, stop, name, animType, speedMult, mirrored )
+	local obj = { ["sourceStart"] = start, ["sourceStop"] = stop, ["name"] = name, ["animType"] = animType,
+		["speedMult"] = speedMult, ["mirrored"] = mirrored or false, ["sounds"] = {} }
+
+	obj.removeRootMotionY = function( self ) self.rootMotionY = false; return self end
+	obj.removeRootMotionXZ = function( self ) self.rootMotionXZ = false; return self end
+	obj.removeRootMotion = function( self ) self.rootMotionXZ = false; self.rootMotionY = false; return self end
+
+	obj.ease = function( self, easingFunc, amount )
+		self.easingFunction = easingFunc
+		self.easingPower = amount
+		return self;
+	end
+
+	obj.add = function( self, var )
+		-- Detect if this is a solo sound or array of sounds
+		if var[ "effect" ] ~= nil then
+			table.insert( self.sounds, var )
+		else
+			for i,sound in ipairs( var ) do
+				table.insert( self.sounds, sound )
+			end
+		end
+		return self
+	end
+	return obj
+end
+
+function animL( start, stop, name )	return anim( start, stop, name, kActionAnimation, 1.0, false ) end
+function animR( start, stop, name )	return anim( start, stop, name, kActionAnimation, 1.0, true ) end
+
+function sound( frame, effect, minDist, maxDist, boneName )
+	local obj = { ["add"] = add, ["frame"] = frame, ["effect"] = effect, ["minDist"] = minDist, ["maxDist"] = maxDist,
+		["boneName"] = boneName }
+
+	obj.RemotePlayer = function( self )	self.player = PlayerType_Remote; return self end
+	obj.LocalPlayer = function( self ) self.player = PlayerType_Local; return self end
+	obj.Bot = function( self ) self.player = PlayerType_Bot; return self end
+	obj.Volume = function( self, val ) self.volume = val; return self end
+	obj.MinMax = function( self, min, max ) self.minDist = min; self.maxDist = max; return self end
+	obj.Is3D = function( self, enabled ) self.is3D = enabled; return self end
+	obj.Emote = function( self ) self.isEmote = true; return self end
+
+	return obj
+end
+
+function pack( name, sourceFile )
+	local obj = { ["name"] = name, ["source"] = sourceFile, ["metaDatas"] = {} }
+
+	obj.add = function( self, animTable )
+		self.metaDatas = animTable
+		for i, anim in ipairs( self.metaDatas ) do
+			-- If an anim doesn't have a source, use ours
+			if anim.source == nil then anim.source = self.source end
+		end
+
+		-- Coallesce overlapping source frame segments
+		zipSegments( self.metaDatas )
+
+		return self
+	end
+
+	return obj
+end
+
+function file( name )
+	local obj = { ["name"] = name, ["source"] = name, ["metaDatas"] = {} }
+
+	obj.add = function( self, animTable )
+		self.metaDatas = animTable
+		for i, anim in ipairs( self.metaDatas ) do
+			-- Anims aren't allowed to have custom source files
+			assert( anim.source == nil )
+			anim.source = self.source
+
+			-- Use the same start/stop as the source file
+			anim.start = anim.sourceStart
+			anim.stop = anim.sourceStop
+		end
+		return self
+	end
+
+	return obj
+end
+
+----------------------------------------------------------------------------------
+-- Common Variables
+----------------------------------------------------------------------------------
+local flapSounds = {
+	sound( 0, "flap" ):MinMax( 3, 30 ):RemotePlayer(),
+	sound( 0, "flapLocal" ):MinMax( 10, 100 ):LocalPlayer() }
+
+local flapSoundsIS = {
+	sound( 0, "flap" ):MinMax( 3, 30 ):RemotePlayer(),
+	sound( 0, "flapLocalIS" ):MinMax( 10, 100):LocalPlayer() }
+
+local hopFlapSounds = { sound( 0, "smalljump", 3, 30 ) } 
+
+local jumpStartSounds = { sound( 0, "smalljumpstart" ):MinMax( 3, 30 ) }
+
+local stepCycleSounds = {
+	sound( 6, "stepNewRemote" ):MinMax( 3, 30 ):Volume( 0.5 ):RemotePlayer(),
+	sound( 6, "stepNew" ):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer(),
+	sound( 16, "stepNewRemote" ):MinMax( 3, 30 ):Volume( 0.5 ):RemotePlayer(),
+	sound( 16, "stepNew"):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer() }
+
+local stepAncestorCycleSounds = {
+	sound( 6, "stepAncestor", 5, 50 ),
+	sound( 16, "stepAncestor", 5, 50 ) }
+
+local stepCycleSoundsOffset = {
+	sound( 3, "stepNewRemote" ):MinMax( 3, 30 ):Volume( 0.5 ):RemotePlayer(),
+	sound( 3, "stepNew" ):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer(),
+	sound( 13, "stepNewRemote"):MinMax( 3, 30 ):Volume( 0.5 ):RemotePlayer(),
+	sound( 13, "stepNew"):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer() }
+
+local stepSound = {
+	sound( 0, "stepNewRemote"):MinMax( 3, 30 ):Volume( 0.5 ):RemotePlayer(),
+	sound( 0, "stepNew"):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer() }
+
+----------------------------------------------------------------------------------
+-- Animation List
+----------------------------------------------------------------------------------
+function GetAnimationList()
+return {
+	file( "CharKidAnimFlyState" ):add( {
+		 anim( 1, 1,	"idle",				kStateAnimation, 1.0 ),
+		 anim( 1, 1,	"airIdle",			kStateAnimation, 1.0, true ),
+		 anim( 2, 2,	"dive",				kStateAnimation, 1.0 ),
+		 anim( 3, 3,	"left",				kStateAnimation, 1.0 ),
+		 anim( 4, 4,	"right",			kStateAnimation, 1.0 ),
+		 anim( 5, 5,	"up",				kStateAnimation, 1.0 ),
+		 anim( 6, 6,	"down",				kStateAnimation, 1.0 ),
+		 anim( 7, 7,	"strafe left",		kStateAnimation, 1.0 ),
+		 anim( 8, 8,	"strafe right",		kStateAnimation, 1.0 ),
+		 anim( 9, 9,	"boost",			kStateAnimation, 1.0 ),
+		 anim( 10, 10, "brake",			kStateAnimation, 1.0 ),
+		 anim( 10, 10, "groundBreak",	kActionAnimation, 1.0 ),
+		 anim( 11, 11, "rollL",			kStateAnimation, 1.0 ),
+		 anim( 12, 16, "rollFinishL",	kActionAnimation, 1.0 )
+			  :add( flapSounds ),
+		 anim( 17, 17, "rollR",			kStateAnimation, 1.0 ),
+		 anim( 18, 22, "rollFinishR",	kActionAnimation, 1.0 )
+			  :add( flapSounds ),
+		 anim( 23, 23, "flipF",			kStateAnimation, 1.0 ),
+		 anim( 24, 28, "flipFinishF",	kActionAnimation, 1.0 ),
+		 anim( 29, 29, "flipB",			kStateAnimation, 1.0 ),
+		 anim( 30, 34, "flipFinishB",	kActionAnimation, 1.0 ),
+		 anim( 35, 35, "landF",			kStateAnimation, 1.0 ),
+		 anim( 36, 36, "landD",			kStateAnimation, 1.0 ),
+		 anim( 37, 37, "armsWide",		kStateAnimation, 1.0 ),
+		 anim( 38, 38, "skimGroundAL",	kStateAnimation, 1.0 ),
+		 anim( 39, 39, "skimGroundAR",	kStateAnimation, 1.0 ),
+		 anim( 40, 40, "skimGroundBL",	kStateAnimation, 1.0 ),
+		 anim( 41, 41, "skimGroundBR",	kStateAnimation, 1.0 ),
+		 anim( 42, 42, "skimGroundCL",	kStateAnimation, 1.0 ),
+		 anim( 43, 43, "skimGroundCR",	kStateAnimation, 1.0 ),
+		 anim( 44, 49, "freeFallA",		kStateAnimation, 0.30 )
+			  :add( sound( 0, "Flourish3", 1, 25 ) )
+			  :add( sound( 3, "smallfabric", 1, 25 ) ),
+		 anim( 50, 55, "freeFallB",		kStateAnimation, 0.03 )
+			  :add( sound( 0, "Flourish3", 1, 25 ) )
+			  :add( sound( 3, "smallfabric", 1, 25 ) ),
+		 anim( 56, 56, "airA",			kStateAnimation, 1.0 ),
+		 anim( 57, 57, "airB",			kStateAnimation, 1.0 ),
+		 anim( 58, 58, "armsWideUp",	kStateAnimation, 1.0 ),
+		 anim( 59, 59, "armsWideDown",	kStateAnimation, 1.0 ),
+
+		 anim( 60, 60, "airSurfFR",		kStateAnimation, 1.0 ),
+		 anim( 60, 60, "airSurfFL",		kStateAnimation, 1.0, true ),
+		 anim( 61, 61, "airSurfLowFR",	kStateAnimation, 1.0 ),
+		 anim( 61, 61, "airSurfLowFL",	kStateAnimation, 1.0, true ),
+		 anim( 62, 62, "airSurfBL",		kStateAnimation, 1.0 ),
+		 anim( 62, 62, "airSurfBR",		kStateAnimation, 1.0, true ),
+		 anim( 63, 63, "airSurfLowBL",	kStateAnimation, 1.0 ),
+		 anim( 63, 63, "airSurfLowBR",	kStateAnimation, 1.0, true ),
+		 anim( 64, 64, "wingOpenTpose",	kStateAnimation, 1.0 ),
+		 anim( 65, 65, "wingDive",		kStateAnimation, 1.0 ),
+		 anim( 66, 66, "wingBreak",		kStateAnimation, 1.0 ),
+		 anim( 67, 67, "forward",		kStateAnimation, 1.0 )
+	} ),
+	pack(  "CharKidAnimGroundState", "CharKidAnimGroundState" ):add( {
+		 anim( 2,  2, "idleStandStrong",	kActionAnimation, 1.0 ),
+		 anim( 2,  2, "idleStandStrongState",	kStateAnimation, 1.0 ),
+		 anim( 3,  3, "idleStandWeak",	kStateAnimation, 1.0 ),
+		 anim( 4,  4, "idleSquat",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_sit2" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sit2" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 0, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 5,  5, "idleSitAct",			kActionAnimation, 1.0 ),
+		 anim( 6,  6, "idleSleepAct",		kActionAnimation, 1.0 ),
+		 
+		 -- Expressions with attitude
+		 anim( 1681,  1681, "idleStand",	kStateAnimation, 1.0 ),
+		 anim( 1682,  1682, "idleStandN1",	kStateAnimation, 1.0 ),
+		 anim( 1801,  1801, "idleStandN2",	kStateAnimation, 1.0 ),
+		 anim( 1684,  1684, "idleStandN3",	kStateAnimation, 1.0 ),
+		 anim( 1685,  1685, "idleStandE1",	kStateAnimation, 1.0 ),
+		 anim( 1686,  1686, "idleStandE2",	kStateAnimation, 1.0 ),
+		 anim( 1687,  1687, "idleStandE3",	kStateAnimation, 1.0 )
+			:add( sound( 0, "anim_openArm" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 0, "anim_openArm" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 1801,  1801, "idleStandProud",    kStateAnimation, 1.0 ),
+		 
+		 anim( 1688,  1688, "idleSit",			kStateAnimation, 1.0 )
+			:add( sound( 0, "anim_sit1" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sit1" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 1689,  1689, "idleSitN1",		kStateAnimation, 1.0 ),
+		 anim( 1690,  1690, "idleSitN2",		kStateAnimation, 1.0 ),
+		 anim( 1691,  1691, "idleSitN3",		kStateAnimation, 1.0 ),
+		 anim( 1692,  1692, "idleSitE1",		kStateAnimation, 1.0 ),
+		 anim( 1693,  1693, "idleSitE2",		kStateAnimation, 1.0 ),
+		 anim( 1694,  1694, "idleSitE3",		kStateAnimation, 1.0 ),		 
+		 
+		 anim( 1695,  1695, "idleSleep",	kStateAnimation, 1.0 )
+			:add( sound( 0, "anim_sit3" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sit3" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 1696,  1696, "idleSleepN1",	kStateAnimation, 1.0 ),
+		 anim( 1697,  1697, "idleSleepN2",	kStateAnimation, 1.0 ),
+		 anim( 1698,  1698, "idleSleepN3",	kStateAnimation, 1.0 ),
+		 anim( 1699,  1699, "idleSleepE1",	kStateAnimation, 1.0 ),
+		 anim( 1700,  1700, "idleSleepE2",	kStateAnimation, 1.0 ),
+		 anim( 1701,  1701, "idleSleepE3",	kStateAnimation, 1.0 ),
+		 
+		 anim( 1718,  1736, "sleepToStandE1",	kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_sleepToStandE1" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sleepToStandE1" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 10, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 10, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 1740,  1755, "sleepToStand",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_sleepToStand" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sleepToStand" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 1757,  1780, "sleepToStandE2",	kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_sleepToStandE2" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_sleepToStandE2" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 14, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 14, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 
+		 anim( 1703,  1714, "sit",			kActionAnimation, 1.0 ),
+		 
+		 anim( 7, 26, "run1",			kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 7, 16, "runLAct",		kActionAnimation, 1.0 )
+			  :add( stepSound ),
+		 anim( 17, 26, "runRAct",		kActionAnimation, 1.0 )
+			  :add( stepSound ),
+
+		 anim( 27,46, "armsFlatOut",			kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 3, "smallfabric", 3, 60 ) )
+			  :add( sound( 13, "smallfabric", 3, 60 ) ),
+		 anim( 47,66, "runU",			kStateAnimation, 1.0 ),
+		 anim( 67,86, "runD",			kStateAnimation, 1.0 ),
+		 anim( 87,92, "hopAroundL",		kActionAnimation, 1.0 )
+			  :add( stepSound ),
+		 anim( 93,98, "hopAroundR",		kActionAnimation, 1.0 )
+			  :add( stepSound ),
+		  anim( 99,118, "runLow",			kActionAnimation, 1.0 ),
+		 anim( 120,120, "armsOutFly",	kStateAnimation, 1.0 ),
+		 anim( 121,140, "jog",			kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 9, "smallfabric", 3, 60 ) ),
+
+		 anim( 141, 160, "walk1",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 161, 180, "walk2",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 201, 220, "walkR",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 181, 200, "walkL",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 221, 240, "walkB",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 241, 260, "airJog",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "airrun", 3, 60 ) )
+			  :add( sound( 10, "airrun", 3, 60 ) ),
+		 anim( 261, 280, "airWalk1",		kStateAnimation, 0.75 ),
+		 anim( 281, 300, "airWalk2",		kStateAnimation, 0.75 ),
+		 anim( 301, 320, "airWalkL",		kStateAnimation, 0.75 ),
+		 anim( 321, 340, "airWalkR",		kStateAnimation, 0.75 ),
+		 anim( 341, 360, "airWalkB",		kStateAnimation, 0.75 ),
+		 anim( 361, 380, "airRun",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "airrun", 5, 70 ) )
+			  :add( sound( 10, "airrun", 5, 70 ) ),
+		 anim( 361, 380, "airRunFinish",	kActionAnimation, 1.0 ),
+		 anim( 381, 400, "swimIdle",		kStateAnimation, 0.5 )
+--			  :add( sound( 0, "SwimIdle", 1, 20 ) )
+			  :add( sound( 10, "SwimIdle", 1, 20 ) ),
+		 anim( 401, 420, "swimU",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "Swim", 1, 20 ) ),
+		 anim( 421, 440, "back",		kStateAnimation, 0.1 ),
+		 anim( 421, 440, "swimB",		kStateAnimation, 0.5 )
+			  :add( sound( 0, "Swim", 1, 20 ) )
+			  :add( sound( 10, "Swim", 1, 20 ) ),
+		 anim( 441, 460, "swimL",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "Swim", 1, 20 ) ),
+		 anim( 461, 480, "swimR",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "Swim", 1, 20 ) ),
+		 anim( 481, 500, "swimF",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "Swim", 1, 20 ) )
+			  :add( sound( 10, "Swim", 1, 20 ) ),
+		 anim( 501, 520, "swimD",		kStateAnimation, 0.75 )
+			  :add( sound( 0, "Swim", 1, 20 ) ),
+		 anim( 521, 540, "walkU1",		kStateAnimation, 1.0 )
+			  :add( stepCycleSoundsOffset ),
+		 anim( 541, 560, "walkU2",		kStateAnimation, 1.0 )
+			  :add( stepCycleSoundsOffset ),
+		 anim( 561, 580, "walkD1",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 581, 600, "walkD2",		kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 601, 620, "crawling1",	kStateAnimation, 1.0 ),
+		 anim( 621, 640, "crawling2",	kStateAnimation, 1.0 ),
+		 anim( 641, 660, "dogRun1",		kStateAnimation, 1.0 ),
+		 anim( 661, 680, "dogRun2",		kStateAnimation, 1.0 ),
+		 anim( 681, 700, "ninjaRun1",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 10, "smallfabric", 3, 60 ) ),
+		 anim( 681, 700, "airNinja1",	kStateAnimation, 0.75 )
+			  :add( stepCycleSoundsOffset )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 10, "smallfabric", 3, 60 ) ),
+		 anim( 701, 720, "ninjaRun2",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 10, "smallfabric", 3, 60 ) ),
+		 anim( 701, 720, "airNinja2",	kStateAnimation, 0.75 )
+			  :add( stepCycleSounds )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 10, "smallfabric", 3, 60 ) ),
+		 anim( 721, 740, "boostRun1",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 anim( 741, 760, "boostRun2",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds ),
+		 
+		 anim( 882, 900, "idleWeak1",		kStateAnimation, 0.2 ),
+		 anim( 901, 920, "idleWeak2",		kStateAnimation, 0.2 ),
+
+		 anim( 921, 940, "walkWeak1",		kStateAnimation, 1.0 )
+			  :add( sound( 0, "FabricDarkstone", 1, 25 ) )
+			  :add( sound( 0, "stepNewRemote", 3, 30 ):RemotePlayer() )
+			  :add( sound( 0, "stepNew", 3, 30 ):LocalPlayer() )
+			  :add( sound( 14, "stepNewRemote", 3, 30 ):RemotePlayer() )
+			  :add( sound( 14, "stepNew", 3, 30 ):LocalPlayer() ),
+		 anim( 941, 960, "walkWeak2",		kStateAnimation, 1.0 )
+			  :add( sound( 0, "FabricDarkstone", 1, 25 ) )
+			  :add( sound( 0, "stepNewRemote" ):MinMax( 3, 30 ):RemotePlayer() )
+			  :add( sound( 0, "stepNew" ):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 14, "stepNewRemote"):MinMax( 3, 30 ):RemotePlayer() )
+			  :add( sound( 14, "stepNew"):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer() ),
+		 anim( 921, 930, "walkWeak1ActL",        kActionAnimation, 1.0 )
+			  :add( sound( 1, "landing", 3, 30 ):Volume(0.5):RemotePlayer() )
+			  :add( sound( 1, "landing", 3, 30 ):LocalPlayer() ),
+		 anim( 931, 940, "walkWeak1ActR",		kActionAnimation, 1.0 )
+			  :add( sound( 1, "landing", 3, 30 ):Volume(0.5):RemotePlayer() )
+			  :add( sound( 1 , "landing", 3, 30 ):LocalPlayer() ),
+		 anim( 941, 950, "walkWeak2ActL",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "WalkWeak2", 3, 30 ) ),
+		 anim( 951, 960, "walkWeak2ActR",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "WalkWeak2", 3, 30 ) ),
+
+		 anim( 961, 980, "jogWeak1",			kStateAnimation, 1.0 ),
+		 anim( 981, 1000, "jogWeak2",		kStateAnimation, 1.0 ),
+		 anim( 1001, 1019, "surfWeak1",		kStateAnimation, 1.0 ),
+		 anim( 1021, 1039, "surfWeak2",		kStateAnimation, 1.0 ),
+		 
+		--AVIDELETE anim( 1041, 1060, "ladderHang1",	kStateAnimation, 1.0 ),
+		--AVIDELETE  anim( 1061, 1080, "ladderHang2",	kStateAnimation, 1.0 ),
+		 
+		 -- nervous animation set
+		 anim( 1121, 1140, "idleNervous1",	kStateAnimation, .5 ),
+		 anim( 1141, 1160, "idleNervous2",	kStateAnimation, .5 ),
+		 anim( 1161, 1180, "walkNervous1",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 0, "FabricDarkstone", 1, 25 ) ),
+		 anim( 1181, 1200, "walkNervous2",	kStateAnimation, 1.0 )
+			  :add( stepCycleSounds )
+			  :add( sound( 0, "FabricDarkstone", 1, 25 ) )			  ,
+		 anim( 1161, 1170, "walkNervous1ActL",	kActionAnimation, 1.0 ),
+		 --AVIDELETEanim( 1181, 1190, "walkNervous2ActL",	kActionAnimation, 1.0 ),
+		 anim( 1171, 1180, "walkNervous1ActR",	kActionAnimation, 1.0 ),
+		 --AVIDELETEanim( 1191, 1200, "walkNervous2ActR",	kActionAnimation, 1.0 ),
+		 anim( 1201, 1220, "walkUpNervous1",		kStateAnimation, 1.0 ),
+		 anim( 1221, 1240, "walkUpNervous2",		kStateAnimation, 1.0 ),
+		 anim( 1241, 1260, "walkDownNervous1",	kStateAnimation, 1.0 ),
+		 anim( 1261, 1280, "walkDownNervous2",	kStateAnimation, 1.0 ),
+		 
+		 --AVIDELETEanim( 1281, 1300, "preJumpNervousL1",	kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( stepSound )
+		--AVIDELETE	  :add( sound( 10, "smallfabric", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1301, 1320, "jumpNervousL1",		kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( sound( 0, "smalljump", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1341, 1360, "postJumpNervousL1",	kActionAnimation, 1.0, true ),
+		 --AVIDELETEanim( 1281, 1300, "preJumpNervousR1",    kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( stepSound )
+		--AVIDELETE	  :add( sound( 10, "smallfabric", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1301, 1320, "jumpNervousR1",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "smalljump", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1341, 1360, "postJumpNervousR1",	kActionAnimation, 1.0 ),
+		 
+		 --AVIDELETEanim( 1361, 1380, "preJumpNervousL2",	kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( stepSound )
+		--AVIDELETE	  :add( sound( 10, "smallfabric", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1381, 1400, "jumpNervousL2",		kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( sound( 0, "smalljump", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE     anim( 1341, 1360, "postJumpNervousL2",	kActionAnimation, 1.0, true ),
+		--AVIDELETE anim( 1361, 1380, "preJumpNervousR2",	kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( stepSound )
+		--AVIDELETE	  :add( sound( 10, "smallfabric", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1381, 1400, "jumpNervousR2",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "smalljump", 3, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE     anim( 1421, 1440, "postJumpNervousR2",	kActionAnimation, 1.0 ),
+		 
+		 anim( 1321, 1340, "offBalance1",		kActionAnimation, 1.0 ):removeRootMotionY()
+--			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 1, "stepNew", 3, 30 ):Volume( 0.5 ) )
+			  :add( sound( 4, "smallfabric", 3, 60 ) )
+			  :add( sound( 5, "stepNew", 3, 30 ):Volume( 0.5 ) )
+			  :add( sound( 8, "OffBalance", 3, 30 ) )
+			  :add( sound( 10, "smallfabric", 3, 60 ) )
+			  :add( sound( 11, "stepNew", 3, 30 ) )
+			  :add( sound( 14, "smallfabric", 3, 60 ) )
+			  :add( sound( 15, "stepNew", 3, 30 ) ),
+		 anim( 1401, 1420, "offBalance2",		kActionAnimation, 1.0 ):removeRootMotionY()
+--			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 1, "stepNew", 3, 30 ):Volume( 0.5 ) )
+			  :add( sound( 4, "smallfabric", 3, 60 ) )
+			  :add( sound( 5, "stepNew", 3, 30 ):Volume( 0.5 ) )
+			  :add( sound( 8, "OffBalance", 3, 30 ) )			  
+			  :add( sound( 10, "smallfabric", 3, 60 ) )
+			  :add( sound( 11, "stepNew", 3, 30 ):Volume( 0.5 ) )
+			  :add( sound( 14, "smallfabric", 3, 60 ) )
+			  :add( sound( 15, "stepNew", 3, 30 ):Volume( 0.5 ) ),
+	} ),
+	file( "CharKidAnimAdd" ):add( {
+		 anim( 2, 12, "breath",			kAdditiveAnimation, 0.2 ),
+		 anim( 13, 24, "noise small",		kAdditiveAnimation, 2.0 ),
+		 anim( 25, 36, "noise big",		kAdditiveAnimation, 0.05 ),
+		 anim( 25, 36, "noise sand",		kAdditiveAnimation, 1.0 ),
+		 anim( 37, 37, "shoulderTurnL",	kAdditiveAnimation, 0.5 ),
+		 anim( 38, 38, "shoulderTurnR",	kAdditiveAnimation, 0.5 ),
+		 anim( 41, 46, "capeWaveM",		kAdditiveAnimation, 0.2 ),
+		 anim( 47, 52, "capeWaveF",		kAdditiveAnimation, 0.2 ),
+		 anim( 53, 58, "capeWaveB",		kAdditiveAnimation, 0.2 ),
+		 anim( 59, 64, "capeWaveL",		kAdditiveAnimation, 0.2 ),
+		 anim( 65, 70, "capeWaveR",		kAdditiveAnimation, 0.2 ),
+		 anim( 73, 92, "swimArm1",		kAdditiveAnimation, 1.0 ),
+		 anim( 93, 112, "swimArm2",		kAdditiveAnimation, 0.001 ),
+		 anim( 113, 118, "hairIdle",		kAdditiveAnimation, 0.2 ),
+		 anim( 119, 124, "hairWaveM",		kAdditiveAnimation, 0.2 ),
+		 anim( 125, 130, "hairWaveF",		kAdditiveAnimation, 0.2 ),
+		 anim( 131, 136, "hairWaveB",		kAdditiveAnimation, 0.2 ),
+		 anim( 137, 142, "hairWaveL",		kAdditiveAnimation, 0.2 ),
+		 anim( 143, 148, "hairWaveR",		kAdditiveAnimation, 0.2 ),
+		 anim( 149, 150, "wingShrink",	kAdditiveAnimation, 0.2 ),
+		 anim( 151, 162, "wingTipNoise",	kAdditiveAnimation, 0.2 ),
+		 anim( 163, 163, "armIKL",		kAdditiveAnimation, 0.2 ),
+		 anim( 164, 164, "armIKR",		kAdditiveAnimation, 0.2 ),
+		 anim( 167, 170, "capeIKPullBackL",		kAdditiveAnimation, 0.2 ),
+		 anim( 171, 174, "capeIKPullBackR",		kAdditiveAnimation, 0.2 ),
+	} ),
+	pack( "CharKidAnimFlyAct", "CharKidAnimFlyAct" ):add( {
+		 --AVIDELETEanim( 109, 114, "flyHitL1",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 109, 114, "flyHitR1",		kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 115, 120, "flyHitL2",		kActionAnimation, 1.0, true )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 115, 120, "flyHitR2",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 anim( 121, 126, "flyHitF",		kActionAnimation, 1.0 )
+			  :add( flapSounds ),
+		 anim( 127, 132, "flyHitB",		kActionAnimation, 1.0 )
+			  :add( flapSounds ),
+		 --AVIDELETEanim( 133, 138, "flyHitU",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 139, 144, "flyHitD",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 anim( 86, 96, "flapU2",		kActionAnimation, 1.0 )
+			  :add( sound( 1, "flap", 3, 60 ) ),
+		 anim( 200, 203, "wingOpen",		kActionAnimation, 1.0 )
+			  :add( flapSounds ),
+		 --AVIDELETEanim( 209, 220, "flapPV1",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 anim( 221, 232, "flapPV2",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+			  :add( flapSounds ),
+		--AVIDELETE anim( 233, 244, "flapPV3",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 
+		 anim( 245, 256, "flapPF1",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+			  :add( flapSoundsIS ),
+		--AVIDELETE anim( 257, 268, "flapPF2",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSoundsIS )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 269, 280, "flapPF3",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSoundsIS )
+		--AVIDELETE	  )
+		 
+		--AVIDELETE anim( 281, 292, "flapPB1",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 293, 304, "flapPB2",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 305, 316, "flapPB3",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 
+		 --AVIDELETEanim( 317, 328, "flapPU1",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 anim( 329, 340, "flapPU2",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+			  :add( flapSounds ),
+		 --AVIDELETEanim( 341, 352, "flapPU3",		kActionAnimation, 1.0 ):ease( kEaseOut, 2.5 )
+		--AVIDELETE	  :add( flapSounds )
+		--AVIDELETE	  )
+		 anim( 445, 454, "armSwingAirSmallL",		kActionAnimation, 1.0 ),
+		 anim( 455, 464, "armSwingAirSmallR",		kActionAnimation, 1.0 ),
+		 anim( 465, 474, "armSwingAirSideL",		kActionAnimation, 1.0 ),
+		 anim( 475, 484, "armSwingAirSideR",		kActionAnimation, 1.0 ),
+		 anim( 470, 470, "armSwingAirSideLState",	kStateAnimation, 1.0 ),
+		 anim( 480, 480, "armSwingAirSideRState",	kStateAnimation, 1.0 ),
+	} ),
+	pack( "CharKidAnimGroundAct", "CharKidAnimGroundAct" ):add( {
+		 --AVIDELETEanim( 1,  6, "land",			kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 1, "landing", 6, 60 ) )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 1,  6, "landmute",		kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 1,  6, "hitL",			kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 1,  6, "hitR",			kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 1,  6, "hitF",			kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 7, 12, "landStrong",	kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 1, "landingStrong", 10, 60 ) )
+		--AVIDELETE	  )
+		 anim( 10, 10, "groundTouch",		kActionAnimation, 1.0 ),
+		 anim( 7, 12, "landStrongRoll",	kActionAnimation, 1.0 )
+			  :add( sound( 0, "Rolling", 6, 60 ) )
+			  :add( sound( 1, "landingStrong", 6, 60 ) )
+--			  :add( sound( 3, "LandRoll", 6, 60 ) )
+			  :add( sound( 4, "FallDown", 6, 60 ) ),
+		 anim( 19, 24, "rollF",			kActionAnimation, 1.0 )
+			  :add( sound( 0, "Flourish", 1, 25 ) ),
+		 anim( 25, 29, "fallF",			kActionAnimation, 1.0 )
+			  :add( sound( 0, "FallDown", 6, 60 ) ),
+		 anim( 30, 30, "layFlatF",		kActionAnimation, 1.0 ),
+		 anim( 31, 36, "flatFGetUp",	kActionAnimation, 1.0 )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  :add( sound( 3, "stepNew", 3, 30 ):Volume( 0.5 ) ),
+
+		 anim( 37, 42, "rollB",			kActionAnimation, 1.0 ),
+		 anim( 43, 47, "fallB",			kActionAnimation, 1.0 )
+			  :add( sound( 0, "FallDown", 6, 60 ) ),
+		 anim( 48, 48, "layFlatB",		kActionAnimation, 1.0 ),
+		 anim( 49, 54, "flatBGetUp",	kActionAnimation, 1.0 )
+			  :add( sound( 0, "smalljump", 3, 30 ) )
+			  :add( sound( 1, "smallfabric", 3, 60 ) ),
+		 anim( 57, 60, "jump",			kActionAnimation, 1.0 )
+			  :add( flapSoundsIS ),
+
+		 anim( 65, 65, "surfStopF",			kActionAnimation, 0.35 )
+			  :add( sound( 0, "stepslowdown", 3, 60 ) ),
+		 anim( 66, 66, "surfStopFLowHip",	kActionAnimation, 0.35 )
+			  :add( sound( 0, "stepslowdown", 3, 60 ) ),
+		 anim( 67, 67, "surfStopB",			kActionAnimation, 0.35 )
+			  :add( sound( 0, "stepslowdown", 3, 60 ) ),
+		 anim( 68, 68, "surfStopBLowHip",	kActionAnimation, 0.35 )
+			  :add( sound( 0, "stepslowdown", 3, 60 ) ),
+		 anim( 129,134, "goSit",	kActionAnimation, 1.0 )
+			  :add( sound( 0, "smallfabric", 3, 60 ) ),
+		 anim( 135,140, "sitOnChairA",	kActionAnimation, 1.0 ),
+		 anim( 141,146, "sitOnChairB",	kActionAnimation, 1.0 ),
+		 anim( 140,140, "sitOnChair",	kActionAnimation, 1.0 ),
+		 anim( 140,140, "sitOnChairState",	kStateAnimation, 1.0 ),
+		 anim( 167,170, "shoutS",		kActionAnimation, 1.0 ),
+		 anim( 171,177, "shoutM",		kActionAnimation, 1.0 ),
+		 anim( 179,182, "shoutCharge",	kActionAnimation, 1.0 ),
+		 anim( 182,182, "shoutChargeEnd",	kActionAnimation, 1.0 ),
+		 anim( 183,186, "shoutL",		kActionAnimation, 1.0 ),
+		 anim( 183,186, "shoutLspinL",		kActionAnimation, 1.0, true )
+			  :add( sound( 0, "Flourish2", 1, 25 ) )
+			  :add( sound( 3, "landing", 3, 30 ) ),
+		 anim( 183,186, "shoutLspinR",		kActionAnimation, 1.0 )
+			  :add( sound( 2, "Flourish2", 1, 25 ) )
+			  :add( sound( 3, "landing", 3, 30 ) ),
+		 anim( 199,202, "wakeUp",         kActionAnimation, 1.0 ),
+		 anim( 202,202, "wakeUpHold",     kActionAnimation, 1.0 ),
+		 anim( 202,208, "wakeUpToSit",	kActionAnimation, 1.0 ),
+		 anim( 209,216, "sitStretchA",	kActionAnimation, 1.0 ),
+		 anim( 217,224, "sitStretchB",	kActionAnimation, 1.0 ),
+		 anim( 225,232, "stretchA",		kActionAnimation, 1.0 ),
+		 anim( 233,240, "stretchB",		kActionAnimation, 1.0 ),
+		 anim( 249,256, "climbUpMR",		kActionAnimation, 1.0, true )
+			  :add( sound( 0, "ClimbUp", 1, 25 ) ),
+		 anim( 241,248, "reactToCliff",	kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 273,276, "pushStart",		kActionAnimation, 1.0 ),
+		--AVIDELETE anim( 277,296, "pushLoop",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( stepCycleSounds )
+		--AVIDELETE	  )
+		--AVIDELETE anim( 297,  300, "pushEnd",					kActionAnimation, 1.0 ),
+		 anim( 301,  303, "scratchHeadStartR",		kActionAnimation, 1.0 ),
+		 anim( 303,  306, "scratchHeadLoopR",		kActionAnimation, 1.0 ),
+		 anim( 306,  308, "scratchHeadEndR",			kActionAnimation, 1.0 ),
+		 anim( 301,  303, "scratchHeadStartL",		kActionAnimation, 1.0, true ),
+		 anim( 303,  306, "scratchHeadLoopL",		kActionAnimation, 1.0, true ),
+		 anim( 306,  308, "scratchHeadEndL",			kActionAnimation, 1.0, true ),
+		 anim( 369,372, "pullStart",		kActionAnimation, 1.0 ),
+		 anim( 373,392, "pullLoop",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 5, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 10, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 15, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 0, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 5, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 10, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 15, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() ),
+		 anim( 373,392, "pullLoop2",		kStateAnimation, 1.0 )
+			  :add( sound( 0, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 5, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 10, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 15, "stepNew", 3, 30 ):Volume( 0.5 ):LocalPlayer() )
+			  :add( sound( 0, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 5, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 10, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() )
+			  :add( sound( 15, "stepNewRemote", 3, 30 ):Volume( 0.5 ):RemotePlayer() ),
+		 anim( 393,396, "pullEnd",		kActionAnimation, 1.0 ),
+		 anim( 453,455, "handOverFaceStartL",kActionAnimation, 1.0 ),
+		 anim( 456,456, "handOverFaceLoopL",	kActionAnimation, 1.0 ),
+		 anim( 457,458, "handOverFaceEndL",	kActionAnimation, 1.0 ),
+		 anim( 453,455, "handOverFaceStartR",kActionAnimation, 1.0, true ),
+		 anim( 456,456, "handOverFaceLoopR",	kActionAnimation, 1.0, true ),
+		 anim( 457,458, "handOverFaceEndR",	kActionAnimation, 1.0, true ),
+		 
+
+		 -- This might be obsolete. We should be using the new High Five animations - A.Y 10/2/17
+		 anim( 459,461, "highFiveStartR",	kActionAnimation, 1.0, true ),
+		 anim( 462,462, "highFiveLoopR",		kActionAnimation, 1.0, true ),
+		 anim( 463,464, "highFiveEndR",		kActionAnimation, 1.0, true ),
+		 
+		 anim( 489,508, "turnAroundL",		kActionAnimation, 1.0 )
+			  :add( sound( 2, "stepgrassq", 5, 25 ) )
+			  :add( sound( 5, "ClothSingleTurnaround", 5, 25 ) ),
+		 anim( 509,528, "turnAroundR",		kActionAnimation, 1.0 )
+			  :add( sound( 2, "stepgrassq", 5, 25 ) )
+			  :add( sound( 5, "ClothSingleTurnaround", 5, 25 ) ),
+		 anim( 529,532, "surfFtosurfBLo",	kActionAnimation, 1.0 ),
+		 anim( 532,532, "surfBLo",		kActionAnimation, 1.0 ),
+		 anim( 533,536, "surfBtosurfFLo",	kActionAnimation, 1.0 ),
+		 anim( 536,536, "surfFLo",		kActionAnimation, 1.0 ),
+		 anim( 537,542, "surfFtosurfBMd",	kActionAnimation, 1.0 ),
+		 anim( 541,541, "surfBMd",		kActionAnimation, 1.0 ),
+		 anim( 543,548, "surfBtosurfFMd",	kActionAnimation, 1.0 ),
+		 anim( 547,547, "surfFMd",		kActionAnimation, 1.0 ),
+		 anim( 549,556, "surfFtosurfBHi",	kActionAnimation, 1.0 ),
+		 anim( 555,555, "surfBHi",		kActionAnimation, 1.0 ),
+		 anim( 557,564, "surfBtosurfFHi",	kActionAnimation, 1.0 ),
+		 anim( 563,563, "surfFHi",		kActionAnimation, 1.0 ),
+		anim( 565,580, "goUptoHiFA",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump2D", 4, 10 ):LocalPlayer():Is3D( false ) )
+			  :add( sound( 0, "bigjump", 1, 10 ):RemotePlayer() ),
+		 anim( 581,596, "goUptoHiBA",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 597,612, "goUptoHiFB",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 613,628, "goUptoHiBB",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 629,644, "goUptoHiFC",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 645,660, "goUptoHiBC",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 661,676, "goUptoHiLA",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 677,692, "goUptoHiRA",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 698,708, "goUptoHiLB",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 709,724, "goUptoHiRB",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 725,740, "goUptoHiLC",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 741,756, "goUptoHiRC",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 757,772, "goUptoHiLD",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 773,788, "goUptoHiRD",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 789,804, "goUptoHiLE",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 810,820, "goUptoHiRE",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 821,836, "goUptoHiLF",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 822,830, "airSpin1",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 837,852, "goUptoHiRF",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 853,868, "goUptoHiLG",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 858,865, "airSpin2",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 869,884, "goUptoHiRG",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 885,900, "goUptoHiLH",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 901,916, "goUptoHiRH",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 917,932, "goUptoHiLI",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 933,948, "goUptoHiRI",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "bigjump", 1, 10 ) ),
+		 anim( 1169,1184, "catchRaiseH",		kActionAnimation, 1.0 )
+			  :add( sound( 0, "smallfabric", 3, 60 ) )
+			  --			  :add( sound( 1137, "step", 3, 30 ) )
+			  :add( sound( 4, "catchRaise", 1, 10 ) ),
+		anim( 1169,1173, "catchRaiseHStart",        kActionAnimation, 1.0 )
+				:add( sound( 0, "smallfabric", 3, 60 ) )
+				:add( sound( 4, "catchRaise", 1, 10 ) ),
+		 anim( 1174,1177, "catchRaiseHHold",        kActionAnimation, 1.0 ),
+		 anim( 1153,1154, "pickup",		    kActionAnimation, 1.0 ),
+	} ),
+
+	-- Character get Hit from different directions
+	pack( "CharKidAnimHitAct", "CharKidAnimHitAct" ):add( {
+		--AVIDELETE anim( 1, 20,      "hitHighF",		kActionAnimation, 1.0 )
+		--AVIDELETE	:add( sound(  0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 21, 40,     "hitHighB",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 41, 60,     "hitHighL",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 61, 80,     "hitHighR",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 81, 100,      "hitMidF",		kActionAnimation, 1.0 )
+		--AVIDELETE	:add( sound(  0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 101, 120,     "hitMidB",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 121, 140,     "hitMidL",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 141, 160,     "hitMidR",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		 --AVIDELETEanim( 161, 180,      "hitLowF",		kActionAnimation, 1.0 )
+		--AVIDELETE	:add( sound(  0, "bigjump", 4, 10 ) ) )
+		 --AVIDELETEanim( 181, 200,     "hitLowB",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		 --AVIDELETEanim( 201, 220,     "hitLowL",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) )
+		--AVIDELETE anim( 221, 240,     "hitLowR",		kActionAnimation, 1.0 )
+		--AVIDELETE	  :add( sound( 0, "bigjump", 4, 10 ) ) ),
+	} ),
+
+	pack( "CharKidAnimSceneAct", "CharKidAnimSceneAct" ):add( {
+		 anim( 1, 30, "receiveFromAbove",		kActionAnimation, 1.0 ),
+		 anim( 1, 50, "receiveToLift",		kActionAnimation, 1.0 ),
+		 anim( 50, 61, "fallToGround",        kActionAnimation, 1.0 ),
+		 anim( 61, 64, "fallToGroundLoop",    kActionAnimation, 1.0 ),
+		 anim( 64, 72, "liftToLand",			kActionAnimation, 1.0 )
+			:add( sound( 1, "landingStrong" ):MinMax( 1, 10 ):RemotePlayer() )
+			:add( sound( 1, "landingStrong" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 72, 120, "selfExamA",			kActionAnimation, 1.0 ),
+		 anim( 121, 140, "cold",				kActionAnimation, 1.0 ),
+
+		 anim( 141, 160, "stayWarm",			kActionAnimation, 1.0 ),
+		 anim( 161, 200, "friendStart",		kActionAnimation, 1.0 )
+			:add( sound( 21, "anim_friendStart" ):MinMax( 2, 20 ) ),
+		 anim( 201, 218, "friendIdle",		kActionAnimation, 1.0 ),
+		 anim( 220, 224, "friendRotate",		kActionAnimation, 1.0 ),
+		 anim( 221, 240, "friendEnd",			kActionAnimation, 1.0 ),
+		 
+		 anim( 241, 260, "offerHandStart",	kActionAnimation, 1.0 ),
+		 anim( 261, 280, "offerHandIdle",		kActionAnimation, 1.0 ),
+		 anim( 281, 290, "offerHandEnd",		kActionAnimation, 1.0 ),
+		 anim( 1061, 1090, "trapIdle",			kActionAnimation, 1.0 ),
+		 anim( 1091, 1120, "trapPushed",			kActionAnimation, 1.0 ),
+		 anim( 1120, 1120, "trapPushedLoop",		kActionAnimation, 1.0 ),
+		 anim( 1130, 1276, "cutSceneDay",			kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1276, 1276, "cutSceneDayEnd",		kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1131, 1184, "cutSceneDay22",       kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1185, 1195, "cutSceneDay24Loop",   kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1196, 1233, "cutSceneDay25",       kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1232, 1279, "cutSceneDay29",		kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1280, 1310, "ReceiveCandle",		kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1315, 1315, "ancestorDawnSitLoop", kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1315, 1342, "ancestorDawnLookUp",	kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1342, 1342, "ancestorDawnLookUpLoop",	kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1342, 1400, "ancestorDawnHeadNod",	kActionAnimation, 1.0 ), -- Rename Animation
+		 anim( 1400, 1400, "ancestorDawnHeadNodLoop",	kActionAnimation, 1.0 ), -- Rename Animation,
+		 anim( 1401, 1550, "receiveCandleScene",    kActionAnimation, 1.0 ),
+		 anim( 1550, 1568, "receiveCandleSceneLoop",    kActionAnimation, 1.0 ),
+
+
+	} ),
+	pack( "CharKidAnimPlayerAct", "CharKidAnimPlayerAct" ):add( {
+		 anim( 1, 40, "modifyReactionCape01",	kActionAnimation, 1.0 ),
+		 anim( 1481, 1510, "modifyReactionPants01",    kActionAnimation, 1.0 ),
+		 anim( 41, 80, "modifyReactionCape02",	kActionAnimation, 1.0 ),
+		 anim( 81, 120, "modifyReactionHair01",	kActionAnimation, 1.0 ),
+		 anim( 121, 160, "modifyReactionHair02",	kActionAnimation, 1.0 ),
+		 anim( 161, 200, "modifyReactionMask01",	kActionAnimation, 1.0 ),
+		 anim( 201, 240, "modifyReactionMask02",	kActionAnimation, 1.0 ),
+		 anim( 243, 280, "waveSmall",				kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_waveS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_waveS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 282, 320, "waveMedium",			kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_waveM" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_waveM" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 321, 360, "waveLarge",				kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_waveL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_waveL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 401, 435, "gratitudeLong",       kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_gratitudeLong" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_gratitudeLong" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 435, 460, "gratitudeShort",      kActionAnimation, 1.0 )
+			:add( sound( 4, "anim_gratitudeShort" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 4, "anim_gratitudeShort" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 460, 470, "offerHug",         kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_hugOffer" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 0, "anim_hugOffer" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 470, 499, "offerHugLoop",		kActionAnimation, 1.0 ),
+		 anim( 535, 574, "hugTakeF",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_hug" ):MinMax( 3, 30 ):RemotePlayer() )
+			:add( sound( 0, "anim_hug" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 610, 650, "hugGiveF",		kActionAnimation, 1.0 ),
+		 anim( 500, 534, "hugTakeF2",		kActionAnimation, 1.0 ),
+		 anim( 575, 609, "hugGiveF2",		kActionAnimation, 1.0 ),
+		 anim( 650, 655, "offerHighFive",         kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_hiFiveOffer" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 0, "anim_hiFiveOffer" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 655, 655, "offerHighFiveLoop",		kActionAnimation, 1.0 ),
+		 anim( 655, 700, "highFiveTake",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_hiFive" ):MinMax( 3, 30 ):RemotePlayer() )
+			:add( sound( 0, "anim_hiFive" ):MinMax( 3, 30 ):LocalPlayer() )
+			:add( sound( 23, "landing" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 23, "landing" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 700, 745, "highFiveGive",		kActionAnimation, 1.0 ),
+		 anim( 750, 760, "offerFistBump",         kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_fistBumpOffer" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 0, "anim_fistBumpOffer" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 760, 760, "offerFistBumpLoop",		kActionAnimation, 1.0 ),
+		 anim( 760, 785, "fistBumpTake",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_fistBump" ):MinMax( 3, 30 ):RemotePlayer() )
+			:add( sound( 0, "anim_fistBump" ):MinMax( 3, 30 ):LocalPlayer() ),
+		 anim( 785, 805, "fistBumpGive",		kActionAnimation, 1.0 ),
+		 anim( 805, 825, "sitOnEdgeStart",		kActionAnimation, 1.0 ),
+		 anim( 825, 855, "sitOnEdgeLoop",		kActionAnimation, 1.0 ),
+		 anim( 855, 880, "sitOnEdgeEnd",		kActionAnimation, 1.0 ),
+		 anim( 880, 890, "emoteDayStart",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_butterfly" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_butterfly" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		 anim( 890, 900, "emoteDayLoop",		kActionAnimation, 1.0 ),
+		 anim( 900, 910, "emoteDayEnd",		kActionAnimation, 1.0 ),
+		anim( 911, 945, "emoteReceive",		kActionAnimation, 1.0 ),
+		anim( 945, 965, "spiritReceiveKneel",		kActionAnimation, 1.0 ),
+		anim( 965, 975, "spiritReceiveKneelLoop",		kActionAnimation, 1.0 ),
+		 anim( 975, 983, "spiritReceiveGrab",		kActionAnimation, 1.0 ),
+		 anim( 983, 983, "spiritReceiveGrabLoop",		kActionAnimation, 1.0 ),
+		 anim( 987, 995, "spiritReceiveTake",		kActionAnimation, 1.0 ),
+		 anim( 995, 1005, "spiritReceiveTakeLoop",		kActionAnimation, 1.0 ),
+		anim( 1005, 1025, "spiritReceiveGetUp",		kActionAnimation, 1.0 ),
+		anim( 1025, 1080, "emoteShy",		kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_shy" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_shy" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1081, 1145, "candlePurchase",        kActionAnimation, 1.0 ),
+		anim( 1145, 1165, "candlePurchaseLoop",        kActionAnimation, 1.0 ),
+		anim( 1166, 1195, "candlePurchaseKeep",        kActionAnimation, 1.0 ),
+		anim( 1196, 1260, "candleTakeFromChar",        kActionAnimation, 1.0 ),
+		anim( 1260, 1285, "pointRightEmote",        kActionAnimation, 1.0 ),
+		anim( 1290, 1315, "pointBackEmote",        kActionAnimation, 1.0 ),
+		anim( 1315, 1350, "comeWithMeEmote",        kActionAnimation, 1.0 ),
+		anim( 1350, 1375, "pointLeftEmote",        kActionAnimation, 1.0 ),
+		anim( 1375, 1390, "pointForwardEmoteEnter",    kActionAnimation, 1.0, true )
+			:add( sound( 0, "anim_point" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_point" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 4, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 4, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 30, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 30, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote()),
+		anim( 1390, 1390, "pointForwardEmoteLoop",    kActionAnimation, 1.0, true ),
+		anim( 1390, 1410, "pointForwardEmoteExit",    kActionAnimation, 1.0, true ),
+		anim( 1410, 1424, "comeWithMeSubtleEmoteEnter",        kActionAnimation, 1.0 )
+			:add( sound( 2, "anim_come" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 2, "anim_come" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 8, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 8, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1425, 1439, "comeWithMeSubtleEmoteLoop",        kActionAnimation, 1.0 ),
+		anim( 1437, 1460, "comeWithMeSubtleEmoteExit",        kActionAnimation, 1.0 )
+			:add( sound( 12, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 12, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1461, 1461, "musicPoseBig01",        kActionAnimation, 1.0 ),
+		anim( 1462, 1462, "musicPoseBig02",        kActionAnimation, 1.0 ),
+		anim( 1463, 1463, "musicPoseBig03",        kActionAnimation, 1.0 ),
+		anim( 1464, 1464, "musicPoseBig04",        kActionAnimation, 1.0 ),
+        anim( 1465, 1465, "musicPoseBig05",        kActionAnimation, 1.0 ),
+        anim( 1466, 1466, "musicPoseBig06",        kActionAnimation, 1.0 ),
+        anim( 1467, 1467, "musicPoseBig07",        kActionAnimation, 1.0 ),
+        anim( 1468, 1468, "musicPoseBig08",        kActionAnimation, 1.0 ),
+        anim( 1469, 1469, "musicPoseBig09",        kActionAnimation, 1.0 ),
+		anim( 1470, 1470, "musicPoseBig10",        kActionAnimation, 1.0 ),
+
+        anim( 1471, 1471, "musicPoseSmall01",        kActionAnimation, 1.0 ),
+        anim( 1472, 1472, "musicPoseSmall02",        kActionAnimation, 1.0 ),
+        anim( 1473, 1473, "musicPoseSmall03",        kActionAnimation, 1.0 ),
+        anim( 1474, 1474, "musicPoseSmall04",        kActionAnimation, 1.0 ),
+        anim( 1475, 1475, "musicPoseSmall05",        kActionAnimation, 1.0 ),
+        anim( 1476, 1476, "musicPoseSmall06",        kActionAnimation, 1.0 ),
+        anim( 1477, 1477, "musicPoseSmall07",        kActionAnimation, 1.0 ),
+        anim( 1478, 1478, "musicPoseSmall08",        kActionAnimation, 1.0 ),
+        anim( 1479, 1479, "musicPoseSmall09",        kActionAnimation, 1.0 ),
+        anim( 1480, 1480, "musicPoseSmall10",        kActionAnimation, 1.0 ),
+
+        anim( 1511, 1511, "musicPoseMed01",        kActionAnimation, 1.0 ),
+        anim( 1512, 1512, "musicPoseMed02",        kActionAnimation, 1.0 ),
+        anim( 1513, 1513, "musicPoseMed03",        kActionAnimation, 1.0 ),
+        anim( 1514, 1514, "musicPoseMed04",        kActionAnimation, 1.0 ),
+        anim( 1515, 1515, "musicPoseMed05",        kActionAnimation, 1.0 ),
+        anim( 1516, 1516, "musicPoseMed06",        kActionAnimation, 1.0 ),
+        anim( 1517, 1517, "musicPoseMed07",        kActionAnimation, 1.0 ),
+        anim( 1518, 1518, "musicPoseMed08",        kActionAnimation, 1.0 ),
+        anim( 1519, 1519, "musicPoseMed09",        kActionAnimation, 1.0 ),
+        anim( 1520, 1520, "musicPoseMed10",        kActionAnimation, 1.0 ),
+
+        anim( 1806, 1806, "musicPoseHuge01",        kActionAnimation, 1.0 ),
+        anim( 1807, 1807, "musicPoseHuge02",        kActionAnimation, 1.0 ),
+        anim( 1808, 1808, "musicPoseHuge03",        kActionAnimation, 1.0 ),
+        anim( 1809, 1809, "musicPoseHuge04",        kActionAnimation, 1.0 ),
+        anim( 1810, 1810, "musicPoseHuge05",        kActionAnimation, 1.0 ),
+        anim( 1811, 1811, "musicPoseHuge06",        kActionAnimation, 1.0 ),
+        anim( 1812, 1812, "musicPoseHuge07",        kActionAnimation, 1.0 ),
+        anim( 1813, 1813, "musicPoseHuge08",        kActionAnimation, 1.0 ),
+        anim( 1814, 1814, "musicPoseHuge09",        kActionAnimation, 1.0 ),
+        anim( 1815, 1815, "musicPoseHuge10",        kActionAnimation, 1.0 ),
+        anim( 1816, 1816, "musicPoseHuge11",        kActionAnimation, 1.0 ),
+        anim( 1817, 1817, "musicPoseHuge12",        kActionAnimation, 1.0 ),
+        anim( 1818, 1818, "musicPoseHuge13",        kActionAnimation, 1.0 ),
+        anim( 1819, 1819, "musicPoseHuge14",        kActionAnimation, 1.0 ),
+        anim( 1820, 1820, "musicPoseHuge15",        kActionAnimation, 1.0 ),
+
+        anim( 1521, 1521, "dancePoseHuge01",        kActionAnimation, 1.0 ),
+        anim( 1522, 1522, "dancePoseHuge02",        kActionAnimation, 1.0 ),
+        anim( 1523, 1523, "dancePoseHuge03",        kActionAnimation, 1.0 ),
+        anim( 1524, 1524, "dancePoseHuge04",        kActionAnimation, 1.0 ),
+        anim( 1525, 1525, "dancePoseHuge05",        kActionAnimation, 1.0 ),
+        anim( 1526, 1526, "dancePoseHuge06",        kActionAnimation, 1.0 ),
+        anim( 1527, 1527, "dancePoseHuge07",        kActionAnimation, 1.0 ),
+        anim( 1528, 1528, "dancePoseHuge08",        kActionAnimation, 1.0 ),
+        anim( 1529, 1529, "dancePoseHuge09",        kActionAnimation, 1.0 ),
+        anim( 1530, 1530, "dancePoseHuge10",        kActionAnimation, 1.0 ),
+        anim( 1821, 1821, "takePicturePose",        kActionAnimation, 1.0 ),
+
+
+
+		anim( 1531, 1545, "handHoldOfferEnter",        kActionAnimation, 1.0 ),
+		anim( 1545, 1561, "handHoldOfferLoop",        kActionAnimation, 1.0 ),
+		anim( 1565, 1570, "handHoldOfferTurnLeft",        kActionAnimation, 1.0 ),
+		anim( 1571, 1576, "handHoldOfferTurnRight",        kActionAnimation, 1.0 ),
+		anim( 1580, 1590, "handHoldOfferExit",        kActionAnimation, 1.0 ),
+		anim( 1591, 1610, "saluteEmoteEnter",        kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_salute" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_salute" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 4, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 4, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1610, 1610, "saluteEmoteLoop",        kActionAnimation, 1.0 ),
+		anim( 1610, 1625, "saluteEmoteExit",        kActionAnimation, 1.0 ),
+		anim( 1631, 1660, "faintEmote",        kActionAnimation, 1.0 ),
+		anim( 1631, 1660, "faintEmoteEnter",        kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_faint" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_faint" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 19, "FallDown" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 19, "FallDown" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1660, 1660, "faintEmoteLoop",        kActionAnimation, 1.0 ),
+		anim( 1660, 1690, "faintEmoteExit",        kActionAnimation, 1.0 )
+			:add( sound( 10, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 10, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 13, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 13, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1691, 1708, "duckEmoteEnter",        kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_duck" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_duck" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 2, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 2, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 10, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 10, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1708, 1717, "duckEmoteLoop",        kActionAnimation, 1.0 ),
+		anim( 1718, 1760, "duckEmoteExit",        kActionAnimation, 1.0 )
+			:add( sound( 20, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 20, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1761, 1804, "shhEmote",        kActionAnimation, 1.0 ),
+        anim( 1785, 1785, "idleSneaky",        kStateAnimation, 1.0 ),
+	} ),
+
+---------SPIRITS---------------
+
+
+	pack( "SpiritLightChildScene", "CharSpiritLightChildAnim" ):add( {
+		anim( 1, 25, "spiritLightChildEnter",    kActionAnimation, 1.0 ),
+		anim( 25, 45, "spiritLightChildEnterLoop",    kActionAnimation, 1.0 ),
+		anim( 45, 60, "spiritLightChildLightCandle",    kActionAnimation, 1.0 ),
+		anim( 60, 80, "spiritLightChildLightCandleLoop",    kActionAnimation, 1.0 ),
+		anim( 1, 1, "spiritTurn90R",    kActionAnimation, 1.0 ),
+		anim( 1, 1, "spiritTurn90L",    kActionAnimation, 1.0 ),
+		anim( 1, 1, "spiritTurn180R",    kActionAnimation, 1.0 ),
+		anim( 1, 1, "spiritTurn180L",    kActionAnimation, 1.0 ),
+		anim( 80, 125, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 125, 135, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 140, 160, "spiritExit",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritFatLaborScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 100, "spiritFatLaborLookAtButterfly",    kActionAnimation, 1.0 ),
+		anim( 210, 230, "spiritFatLaborTurn",    kActionAnimation, 1.0 ),
+		anim( 230, 275, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 275, 295, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 295, 310, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 315, 350, "spiritFatLaborQuickEnterGive",    kActionAnimation, 1.0 ),
+		anim( 336, 340, "spiritFatLaborEnterSit",    kActionAnimation, 1.0 ),
+		anim( 350, 360, "spiritFatLaborSitLoop",    kActionAnimation, 1.0 ),
+		anim( 351, 365, "spiritTurn180L",    kActionAnimation, 1.0, true ),
+		anim( 351, 365, "spiritTurn180R",    kActionAnimation, 1.0 ),
+		anim( 360, 374, "spiritFatLaborSitToStand",    kActionAnimation, 1.0 ),
+		anim( 366, 375, "spiritTurn90L",    kActionAnimation, 1.0, true ),
+		anim( 366, 375, "spiritTurn90R",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritFatLaborRainMidScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 1711, 1854, "spiritFatLaborFacePalmEnter",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritFacepalm" ):MinMax( 3, 30 ):Bot() ),
+		anim( 1871, 1891, "spiritFatLaborFacePalmLoop",    kActionAnimation, 1.0 ),
+		anim( 1905, 1910, "spiritFatLaborApologizeEnter",    kActionAnimation, 1.0 ),
+		anim( 1910, 1920, "spiritFatLaborApologizeEnterLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+
+	pack( "SpiritFatLaborRainForestScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 526, 610, "spiritFatLaborPoutScene",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritPout" ):MinMax( 3, 30 ):Bot() ),
+		anim( 625, 640, "spiritFatLaborPoutExit",    kActionAnimation, 1.0 ),
+		anim( 640, 659, "spiritFatLaborPoutExitLoop",    kActionAnimation, 1.0 ),
+} ),
+
+	pack( "SpiritFatLaborRainScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 1610, 1655, "spiritFatLaborWarmUpEnter",    kActionAnimation, 1.0 )
+			:add( sound( 1, "anim_SpiritCold" ):MinMax( 3, 30 ):Bot() ),
+		anim( 1676, 1696, "spiritFatLaborWarmUpExitLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+
+	pack( "SpiritFatLaborDayHubScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 230, 275, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 275, 295, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 295, 310, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 336, 350, "spiritFatLaborEnterSit",    kActionAnimation, 1.0 ),
+		anim( 350, 360, "spiritFatLaborSitLoop",    kActionAnimation, 1.0 ),
+		anim( 351, 365, "spiritTurn180L",    kActionAnimation, 1.0, true ),
+		anim( 351, 365, "spiritTurn180R",    kActionAnimation, 1.0 ),
+		anim( 360, 374, "spiritFatLaborSitToStand",    kActionAnimation, 1.0 ),
+		anim( 366, 375, "spiritTurn90L",    kActionAnimation, 1.0, true ),
+		anim( 366, 375, "spiritTurn90R",    kActionAnimation, 1.0 ),
+		anim( 380, 440, "spiritFatLaborShockedEnter",    kActionAnimation, 1.0 )
+			:add( sound( 4, "anim_SpiritOhno" ):MinMax( 3, 30 ):Bot() ),
+		anim( 440, 450, "spiritFatLaborShockedEnterLoop",    kActionAnimation, 1.0 ),
+		anim( 451, 487, "spiritFatLaborShockedScene",    kActionAnimation, 1.0 ),
+		anim( 506, 524, "spiritFatLaborShockedSceneLoop",    kActionAnimation, 1.0 ),
+} ),
+
+
+	pack( "SpiritFatLaborDayHubMidScene", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 100, "spiritFatLaborLookAtButterfly",    kActionAnimation, 1.0 )
+			:add( sound( 12, "anim_SpiritButterfly" ):MinMax( 3, 30 ):Bot() ),
+		anim( 100, 210, "spiritFatLaborGrabScene",    kActionAnimation, 1.0 )
+			:add( sound( 1, "anim_SpiritButterfly2" ):MinMax( 3, 30 ) ),
+		anim( 210, 230, "spiritFatLaborTurn",    kActionAnimation, 1.0 ),
+		anim( 230, 275, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 275, 295, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 295, 310, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 315, 350, "spiritFatLaborQuickEnterGive",    kActionAnimation, 1.0 ),
+		anim( 336, 350, "spiritFatLaborEnterSit",    kActionAnimation, 1.0 ),
+		anim( 350, 360, "spiritFatLaborSitLoop",    kActionAnimation, 1.0 ),
+		anim( 351, 365, "spiritTurn180L",    kActionAnimation, 1.0, true ),
+		anim( 351, 365, "spiritTurn180R",    kActionAnimation, 1.0 ),
+		anim( 360, 374, "spiritFatLaborSitToStand",    kActionAnimation, 1.0 ),
+		anim( 366, 375, "spiritTurn90L",    kActionAnimation, 1.0, true ),
+		anim( 366, 375, "spiritTurn90R",    kActionAnimation, 1.0 ),
+		anim( 664, 784, "spiritFatLaborWipeBrowEnter",    kActionAnimation, 1.0 )
+			:add( sound( 26, "anim_SpiritWipe" ):MinMax( 3, 30 ):Bot() ),
+		anim( 784, 815, "spiritFatLaborWipeBrowScene",    kActionAnimation, 1.0 )
+			:add( sound( 3, "anim_SpiritWipe2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 821, 835, "spiritFatLaborWipeBrowExit",    kActionAnimation, 1.0 ),
+		anim( 835, 845, "spiritFatLaborWipeBrowExitLoop",    kActionAnimation, 1.0 ),
+		anim( 852, 929, "spiritFatLaborYawnEnter",    kActionAnimation, 1.0 )
+			:add( sound( 22, "anim_SpiritYawn" ):MinMax( 3, 30 ):Bot() ),
+		anim( 960, 995, "spiritFatLaborYawnScene",    kActionAnimation, 1.0 )
+			:add( sound( 23, "anim_SpiritYawn2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 996, 1065, "spiritFatLaborThumbsUpScene",    kActionAnimation, 1.0 )
+			:add( sound( 13, "anim_SpiritThumbsup1" ):MinMax( 4, 40 ):Bot() ),
+		anim( 1076, 1085, "spiritFatLabor02ThumbsUpLoop",    kActionAnimation, 1.0 ),
+		anim( 1086, 1125, "spiritFatLabor02ThumbsUpScene",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_SpiritThumbsup2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 1126, 1135, "spiritFatLaborThumbsUpExit",    kActionAnimation, 1.0 ),
+		anim( 1135, 1145, "spiritFatLaborThumbsUpExitLoop",    kActionAnimation, 1.0 ),
+		anim( 1125, 1125, "spiritFatLabor02ThumbsUpSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 1146, 1335, "spiritFatLaborFTStrongScene",    kActionAnimation, 1.0 ),
+		anim( 1335, 1355, "spiritFatLaborFTStrongSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 1366, 1474, "spiritFatLaborLaughWithScene",    kActionAnimation, 1.0 ),
+		anim( 1581, 1590, "spiritFatLaborLaughWithExit",    kActionAnimation, 1.0 ),
+		anim( 1590, 1605, "spiritFatLaborLaughWithExitLoop",    kActionAnimation, 1.0 ),
+		anim( 1486, 1571, "spiritFatLabor02LaughWithScene",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritLaugh" ):MinMax( 3, 30 ):Bot() ),
+		anim( 1555, 1570, "spiritFatLabor02LaughWithLoop",    kActionAnimation, 1.0 ),
+		anim( 2020, 2030, "spiritFatLabor02WaveSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 2030, 2080, "spiritFatLabor02WaveScene",    kActionAnimation, 1.0 )
+			:add( sound( 11, "anim_SpiritWave2" ):MinMax( 10, 100 ):Bot() ),
+		anim( 2083, 2123, "spiritFatLabor01WaveScene",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_SpiritWave1" ):MinMax( 3, 30 ):Bot() ),
+		} ),
+
+	pack( "SpiritFatLaborEmotes", "CharSpiritFatLaborAnimEmotes" ):add( {
+		anim( 100, 210, "spiritFatLaborGrabEmote",    kActionAnimation, 1.0 ),
+		anim( 451, 505, "spiritFatLaborShockedEmote",	kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_shocked" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_shocked" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 20, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 20, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 24, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 24, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 588, 624, "spiritFatLaborPoutEmote",	kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_pout" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_pout" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 10, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 10, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 785, 820, "spiritFatLaborWipeBrowEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_wipeBlow" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_wipeBlow" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 910, 955, "spiritFatLaborYawnEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_yawn" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_yawn" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1035, 1045, "spiritFatLaborThumbsUpEmoteEnter",    kActionAnimation, 1.0 ),
+		anim( 1046, 1062, "spiritFatLaborThumbsUpEmoteLoop",    kActionAnimation, 1.0 )
+			:add( sound( 12, "anim_clap" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 12, "anim_clap" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1062, 1075, "spiritFatLaborThumbsUpEmoteExit",    kActionAnimation, 1.0 ),
+		anim( 1425, 1485, "spiritFatLaborLaughWithEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_laugh" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_laugh" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1635, 1648, "spiritFatLaborWarmUpEmoteEnter",    kActionAnimation, 1.0 )
+			:add( sound( 1, "anim_cold" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 1, "anim_cold" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1649, 1655, "spiritFatLaborWarmUpEmoteLoop",    kActionAnimation, 1.0 ),
+		anim( 1655, 1675, "spiritFatLaborWarmUpEmoteExit",    kActionAnimation, 1.0 ),
+		anim( 1810, 1865, "spiritFatLaborFacePalmEmote",    kActionAnimation, 1.0 )
+			:add( sound( 4, "anim_facePalm" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 4, "anim_facePalm" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1920, 1963, "spiritFatLaborApologizeEmoteEnter",    kActionAnimation, 1.0 )
+			:add( sound( 1, "anim_apologize1" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 1, "anim_apologize1" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 3, "landingAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 3, "landingAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 15, "stepNewAnimS"):MinMax( 2, 20 ):Volume( 0.5 ):RemotePlayer():Emote() )
+			:add( sound( 15, "stepNewAnimS"):MinMax( 3, 30 ):Volume( 0.5 ):LocalPlayer():Emote() )
+			:add( sound( 31, "anim_apologize2" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 31, "anim_apologize2" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 35, "landingAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 35, "landingAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 1963, 1973, "spiritFatLaborApologizeEmoteLoop",    kActionAnimation, 1.0 ),
+		anim( 1973, 2010, "spiritFatLaborApologizeEmoteExit",    kActionAnimation, 1.0 )
+			:add( sound( 3, "anim_apologizeExit" ):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 3, "anim_apologizeExit" ):MinMax( 3, 30 ):LocalPlayer() )
+			:add( sound( 14, "stepNewAnimS"):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 14, "stepNewAnimS"):MinMax( 3, 30 ):LocalPlayer() )
+			:add( sound( 21, "stepNewAnimS"):MinMax( 2, 20 ):RemotePlayer() )
+			:add( sound( 21, "stepNewAnimS"):MinMax( 3, 30 ):LocalPlayer() ),
+	} ),
+
+	file( "PropSpiritJarAnim" ):add( {
+		anim( 624, 723, "propSpiritJarWipeBrow",            kActionAnimation, 1.0 ),
+		anim( 723, 723, "propSpiritJarWipeBrowHold",        kActionAnimation, 1.0 ),
+		anim( 806, 1015, "propSpiritJarFlexToStrong01",     kActionAnimation, 1.0 ),
+		anim( 1016, 1225, "propSpiritJarFlexToStrong02",    kActionAnimation, 1.0 ),
+		anim( 1226, 1250, "propSpiritJarLaughWith",    		kActionAnimation, 1.0 ),
+		anim( 1250, 1250, "propSpiritJarLaughWithLoop",    	kActionAnimation, 1.0 ),
+		anim( 10, 70, "propSpiritJarShockedEnter",            kActionAnimation, 1.0 ),
+		anim( 70, 70, "propSpiritJarShockedLoop",            kActionAnimation, 1.0 ),
+		} ),
+	file( "CharNPCAnimEmotesButterFly" ):add( {
+		anim( 1, 35, "spiritDay00ButterflyEnter",	kActionAnimation, 1.0 ),
+		anim( 35, 100, "spiritDay10ButterflyFly",	kActionAnimation, 1.0 ),
+		 anim( 100, 219, "spiritDay20ButterflyGrab",	kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritCivFScene", "CharSpiritRainAnimEmotes" ):add( {
+		 anim( 1, 35, "spiritEnter",	kActionAnimation, 1.0 ),
+		 anim( 35, 50, "spiritTurn180L",	kActionAnimation, 1.0 ),
+		 anim( 35, 50, "spiritTurn180R",	kActionAnimation, 1.0, true ),
+		 anim( 51, 65, "spiritTurn90L",	kActionAnimation, 1.0 ),
+		 anim( 51, 65, "spiritTurn90R",	kActionAnimation, 1.0, true ),
+		 anim( 66, 110, "spiritGive",	kActionAnimation, 1.0 ),
+		 anim( 110, 120, "spiritGiveLoop",	kActionAnimation, 1.0 ),
+		 anim( 120, 140, "spiritExit",	kActionAnimation, 1.0 ),
+		 anim( 141, 150, "spiritCivFHideEnter",	kActionAnimation, 1.0 ),
+		 anim( 151, 160, "spiritCivFHideLoop",	kActionAnimation, 1.0 ),
+		 anim( 161, 170, "spiritCivFHideExit",	kActionAnimation, 1.0 ),
+		 anim( 171, 265, "spiritCivFShyEnter",	kActionAnimation, 1.0 )
+			:add( sound( 28, "anim_SpiritShy" ):MinMax( 3, 30 ):Bot() ),
+		 anim( 358, 375, "spiritCivFShyExit",    kActionAnimation, 1.0 ),
+		 anim( 375, 385, "spiritCivFShyExitLoop",    kActionAnimation, 1.0 ),
+		 anim( 386, 418, "spiritCivFDanceEnter",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritDance" ):MinMax( 3, 30 ):Bot() ),
+		 anim( 285, 344, "spiritCivFDanceScene",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritDance2" ):MinMax( 3, 30 ):Bot() ),
+		 anim( 421, 435, "spiritCivFDanceExit",    kActionAnimation, 1.0 ),
+		 anim( 435, 445, "spiritCivFDanceExitLoop",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritCivFDayHubCaveScene", "CharSpiritRainAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 446, 491, "spiritCivFRaiseArmScene",    kActionAnimation, 1.0 ),
+		anim( 491, 500, "spiritCivFRaiseArmExitLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+	pack( "SpiritCivFDuskMidScene", "CharSpiritRainAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 501, 501, "spiritCivFLookAroundEnterLoop",    kActionAnimation, 1.0 ),
+		anim( 501, 563, "spiritCivFLookAroundScene",    kActionAnimation, 1.0 ),
+		anim( 583, 691, "spiritCivFLookAroundHorn",    kActionAnimation, 1.0 ),
+		anim( 691, 695, "spiritCivFLookAroundHornHold",    kActionAnimation, 1.0 ),
+		anim( 695, 710, "spiritCivFLookAroundSceneExit",    kActionAnimation, 1.0 ),
+		anim( 710, 710, "spiritCivFLookAroundSceneExitLoop",    kActionAnimation, 1.0 ),
+		anim( 711, 801, "spiritCivFShhScene",    kActionAnimation, 1.0 ),
+		anim( 801, 811, "SpiritCivFShhLookLoop",    kActionAnimation, 1.0 ),
+		anim( 811, 820, "SpiritCivFShhFreezeEnter",    kActionAnimation, 1.0 ),
+		anim( 820, 830, "SpiritCivFShhFreezeLoop",    kActionAnimation, 1.0 ),
+		anim( 831, 870, "SpiritCivFShhExit",    kActionAnimation, 1.0 ),
+		anim( 870, 870, "SpiritCivFShhExitLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+		pack( "SpiritCivFEmotes", "CharSpiritRainAnimEmotes" ):add( {
+		 anim( 240, 285, "spiritCivFShyEmote",    kActionAnimation, 1.0 ),
+		 anim( 285, 357, "spiritCivFDanceEmote",    kActionAnimation, 1.0 )
+			:add( sound( 7, "anim_dance" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 7, "anim_dance" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 11, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 11, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 22, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 22, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 28, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 28, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 34, "landingAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 34, "landingAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 63, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 63, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 520, 575, "spiritCivFLookAroundEmote",    kActionAnimation, 1.0 )
+		:add( sound( 3, "anim_lookAround" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+		:add( sound( 3, "anim_lookAround" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		} ),
+
+	pack( "SpiritKnightScene", "CharSpiritKnightAnimEmotes" ):add( {
+		anim( 1, 27, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 1, 35, "spiritKnightEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180L",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180R",    kActionAnimation, 1.0, true ),
+		anim( 51, 65, "spiritTurn90L",    kActionAnimation, 1.0 ),
+		anim( 51, 65, "spiritTurn90R",    kActionAnimation, 1.0, true ),
+		anim( 66, 110, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 66, 100, "spiritBow",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_SpiritBow2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 100, 110, "spiritBowLoop",    kActionAnimation, 1.0 ),
+		anim( 110, 120, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 120, 140, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 201, 275, "spiritKnightBowEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritBow" ):MinMax( 3, 30 ):Bot() ),
+		anim( 201, 237, "spiritKnightBlowKissEnter",    kActionAnimation, 1.0 )
+			:add( sound( 3, "anim_SpiritHandstand" ):MinMax( 3, 30 ):Bot() ),
+		anim( 276, 308, "spiritKnightBackflipEnter",    kActionAnimation, 1.0 )
+			:add( sound( 3, "anim_SpiritBackflip" ):MinMax( 3, 30 ):Bot() ),
+		anim( 308, 337, "spiritKnightBackflipScene",    kActionAnimation, 1.0 )
+			:add( sound( 7, "anim_SpiritBackflip2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 351, 370, "spiritKnightBackflipExit",    kActionAnimation, 1.0 ),
+		anim( 370, 390, "spiritKnightBackflipExitLoop",    kActionAnimation, 1.0 ),
+		anim( 66, 100, "spiritKnightHandstandEnter",    kActionAnimation, 1.0 ),
+		anim( 140, 180, "spiritKnightHandstandScene",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_SpiritHandstand2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 391, 440, "spiritKnightHandstandExit",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_SpiritHandstand3" ):MinMax( 3, 30 ):Bot() ),
+		anim( 440, 450, "spiritKnightHandstandExitLoop",    kActionAnimation, 1.0 ),
+		anim( 452, 490, "spiritKnightProudScene",    kActionAnimation, 1.0 ),
+		anim( 490, 500, "spiritKnightProudExitLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+	pack( "SpiritKnightDuskScene", "CharSpiritKnightAnimEmotes" ):add( {
+		anim( 1, 27, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 1, 35, "spiritKnightEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180L",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180R",    kActionAnimation, 1.0, true ),
+		anim( 51, 65, "spiritTurn90L",    kActionAnimation, 1.0 ),
+		anim( 51, 65, "spiritTurn90R",    kActionAnimation, 1.0, true ),
+		anim( 501, 740, "spiritKnightFaintScene",    kActionAnimation, 1.0 ),
+		anim( 740, 740, "spiritKnightFaintSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 741, 741, "spiritKnightSaluteEnterLoop",    kActionAnimation, 1.0 ),
+		anim( 741, 790, "spiritKnightSaluteScene",    kActionAnimation, 1.0 ),
+		anim( 790, 790, "spiritKnightSaluteSceneLoop",    kActionAnimation, 1.0 ),
+		} ),
+
+		pack( "SpiritKnightEmotes", "CharSpiritKnightAnimEmotes" ):add( {
+		anim( 141, 181, "spiritKnightHandstandEmoteEnter",    kActionAnimation, 1.0 )
+			:add( sound( 1, "anim_handStand" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 1, "anim_handStand" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 7, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 7, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 15, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 15, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 15, "anim_tadah" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 15, "anim_tadah" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 181, 181, "spiritKnightHandstandEmoteLoop",    kActionAnimation, 1.0 ),
+		anim( 181, 200, "spiritKnightHandstandEmoteExit",    kActionAnimation, 1.0 )
+			:add( sound( 10, "landingAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 10, "landingAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 308, 350, "spiritKnightBackflipEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_backflip" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_backflip" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 8, "landingAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 8, "landingAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 21, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 21, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 33, "stepNewAnimS" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 33, "stepNewAnimS" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		} ),
+
+
+	pack( "SpiritIntellectualScene", "CharSpiritIntellectualAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180L",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180R",    kActionAnimation, 1.0, true ),
+		anim( 51, 65, "spiritTurn90L",    kActionAnimation, 1.0 ),
+		anim( 51, 65, "spiritTurn90R",    kActionAnimation, 1.0, true ),
+		anim( 66, 110, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 110, 120, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 120, 140, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 141, 162, "spiritIntellectualCryEnter",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_SpiritCry" ):MinMax( 3, 30 ):Bot() ),
+		anim( 162, 180, "spiritIntellectualCryLook",    kActionAnimation, 1.0 ),
+		anim( 180, 218, "spiritIntellectualCryScene",    kActionAnimation, 1.0 )
+			:add( sound( 10, "anim_SpiritCry2" ):MinMax( 4, 40 ):Bot() ),
+		anim( 455, 470, "spiritIntellectualCryExit",    kActionAnimation, 1.0 ),
+		anim( 470, 490, "spiritIntellectualCryExitLoop",    kActionAnimation, 1.0 ),
+		anim( 250, 290, "spiritIntellectualThinkEnter",    kActionAnimation, 1.0 )
+			:add( sound( 6, "anim_SpiritThink" ):MinMax( 3, 30 ):Bot() ),
+		anim( 491, 536, "spiritIntellectualThinkScene",    kActionAnimation, 1.0 )
+			:add( sound( 7, "anim_SpiritThink2" ):MinMax( 3, 30 ):Bot() ),
+		anim( 536, 556, "spiritIntellectualThinkSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 370, 382, "spiritIntellectualApologizeEnter",    kActionAnimation, 1.0 ),
+		anim( 385, 395, "spiritIntellectualApologizeEnterLoop",    kActionAnimation, 1.0 ),
+		anim( 395, 445, "spiritIntellectualApologizeExit",    kActionAnimation, 1.0 ),
+		anim( 445, 454, "spiritIntellectualApologizeExitLoop",    kActionAnimation, 1.0 ),
+	  } ),
+
+    pack( "SpiritIntellectualNightScene", "CharSpiritIntellectualAnimEmotes" ):add( {
+        anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+        anim( 565, 610, "spiritIntellectualFloatScene",    kActionAnimation, 1.0 ),
+        anim( 610, 630, "spiritIntellectualFloatSceneLoop",    kActionAnimation, 1.0 ),
+        anim( 650, 775, "spiritIntellectualPrayScene",    kActionAnimation, 1.0 ),
+        anim( 775, 795, "spiritIntellectualPraySceneLoop",    kActionAnimation, 1.0 ),
+
+} ),
+
+	pack( "SpiritIntellectualEmotes", "CharSpiritIntellectualAnimEmotes" ):add( {
+		anim( 184, 250, "spiritIntellectualCryEmote",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_cry" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 5, "anim_cry" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 250, 305, "spiritIntellectualThinkEmote",    kActionAnimation, 1.0 )
+			:add( sound( 6, "anim_think" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 6, "anim_think" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+        anim( 565, 610, "spiritIntellectualFloatEmoteEnter",    kActionAnimation, 1.0 ),
+        anim( 611, 630, "spiritIntellectualFloatEmoteLoop",    kActionAnimation, 1.0 ),
+        anim( 631, 650, "spiritIntellectualFloatEmoteExit",    kActionAnimation, 1.0 ),
+        anim( 750, 775, "spiritIntellectualPrayEmoteEnter",    kActionAnimation, 1.0 ),
+        anim( 775, 795, "spiritIntellectualPrayEmoteLoop",    kActionAnimation, 1.0 ),
+        anim( 795, 815, "spiritIntellectualPrayEmoteExit",    kActionAnimation, 1.0 ),
+        anim( 820, 850, "spiritIntellectualWelcomeEmoteEnter",    kActionAnimation, 1.0 ),
+        anim( 850, 850, "spiritIntellectualWelcomeEmoteLoop",    kActionAnimation, 1.0 ),
+        anim( 853, 880, "spiritIntellectualWelcomeEmoteExit",    kActionAnimation, 1.0 ),
+        } ),
+
+
+	pack( "SpiritCivMScene", "CharSpiritCivMAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180L",    kActionAnimation, 1.0 ),
+		anim( 35, 50, "spiritTurn180R",    kActionAnimation, 1.0, true ),
+		anim( 51, 65, "spiritTurn90L",    kActionAnimation, 1.0 ),
+		anim( 51, 65, "spiritTurn90R",    kActionAnimation, 1.0, true ),
+		anim( 65, 130, "spiritCivMCheerScene",    kActionAnimation, 1.0 )
+			:add( sound( 15, "anim_SpiritCheer" ):MinMax( 3, 30 ):Bot() ),
+		anim( 66, 110, "spiritGive",    kActionAnimation, 1.0 ),
+		anim( 110, 120, "spiritGiveLoop",    kActionAnimation, 1.0 ),
+		anim( 120, 140, "spiritExit",    kActionAnimation, 1.0 ),
+		anim( 175, 230, "spiritCivMBlowKissEnter",    kActionAnimation, 1.0 ),
+		anim( 130, 140, "spiritCivMCheerSceneLoop",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritCivMDuskScene", "CharSpiritCivMAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 325, 410, "spiritCivMDuckScene",    kActionAnimation, 1.0 ),
+		anim( 410, 420, "spiritCivMDuckSceneLoop",    kActionAnimation, 1.0 ),
+		anim( 420, 465, "spiritCivMDuckExit",    kActionAnimation, 1.0 ),
+		anim( 465, 470, "spiritCivMDuckExitLoop",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritCivMDayHubCaveScene", "CharSpiritCivMAnimEmotes" ):add( {
+		anim( 1, 35, "spiritEnter",    kActionAnimation, 1.0 ),
+		anim( 261, 312, "spiritCivMRaiseArmScene",    kActionAnimation, 1.0 ),
+		anim( 312, 324, "spiritCivMRaiseArmExitLoop",    kActionAnimation, 1.0 ),
+	} ),
+
+	pack( "SpiritCivMEmotes", "CharSpiritCivMAnimEmotes" ):add( {
+		anim( 95, 130, "spiritCivMCheersEmote",    kActionAnimation, 1.0 )
+			:add( sound( 5, "anim_cheers" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 5, "anim_cheers" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 9, "stepNewAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 9, "stepNewAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 20, "landingAnimL" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 20, "landingAnimL" ):MinMax( 3, 30 ):LocalPlayer():Emote() ),
+		anim( 230, 260, "spiritCivMBlowKissEmote",    kActionAnimation, 1.0 )
+			:add( sound( 0, "anim_kiss" ):MinMax( 2, 20 ):RemotePlayer():Emote() )
+			:add( sound( 0, "anim_kiss" ):MinMax( 3, 30 ):LocalPlayer():Emote() )
+			:add( sound( 5, "anim_SpiritKiss2" ):MinMax( 3, 30 ):Bot() ),
+		} ),
+
+	-- 3D Hand Tutorial Animation
+	file( "HandyAnim" ):add( {
+		 anim( 1, 20,  "oneFingerLandAct",		kActionAnimation, 1.0 ),
+		 anim( 21, 30, "oneFingerHoldLoop",		kActionAnimation, 1.0 ),
+		 anim( 31, 50, "twoFingerLandAct",		kActionAnimation, 1.0 ),
+		 anim( 51, 60, "twoFingerHoldLoop",		kActionAnimation, 1.0 ),
+		 anim( 61, 90, "oneFingerDragReleaseAct",	kActionAnimation, 1.0 ),
+		 anim( 91, 119,"twoFingerDragAroundReleaseAct",	kActionAnimation, 1.0 ),
+		 anim( 120, 120,"twoFingerReleaseAct",		kActionAnimation, 1.0 ),
+		 anim( 121, 145,"oneFingerFlickReleaseAct",	kActionAnimation, 1.0 ),
+		 anim( 145, 159,"oneFingerFlickReleaseActExit",    kActionAnimation, 1.0 ),
+		 anim( 160, 160,"oneFingerReleaseAct",		kActionAnimation, 1.0 ),
+		 anim( 161, 180,"oneFingerLandIsoAct",		kActionAnimation, 1.0 ),
+		 anim( 181, 190,"oneFingerHoldIsoLoop",		kActionAnimation, 1.0 ),
+		 anim( 191, 200,"oneFingerHoldDownLoop",	kActionAnimation, 1.0 ),
+		 anim( 201, 240,"oneFingerFlickRightAct",	kActionAnimation, 1.0 ),
+	} ),
+	file( "HandyPhoneAnim" ):add( {
+		anim( 1, 20,  "oneFingerLandAct",			kActionAnimation, 1.0 ),
+		anim( 21, 30, "oneFingerHoldLoop",			kActionAnimation, 1.0 ),
+		anim( 31, 50, "twoFingerLandAct",			kActionAnimation, 1.0 ),
+		anim( 51, 60, "twoFingerHoldLoop",			kActionAnimation, 1.0 ),
+		anim( 61, 90, "oneFingerDragReleaseAct",	kActionAnimation, 1.0 ),
+		anim( 91, 114,"twoFingerDragAroundReleaseAct",	kActionAnimation, 1.0 ),
+		anim( 115, 120,"twoFingerReleaseAct",		kActionAnimation, 1.0 ),
+		anim( 121, 150,"oneFingerFlickReleaseAct",	kActionAnimation, 1.0 ),
+		anim( 150, 150,"oneFingerFlickReleaseActExit",    kActionAnimation, 1.0 ),
+		anim( 150, 150,"oneFingerReleaseAct",		kActionAnimation, 1.0 ),
+		anim( 1, 20,"oneFingerLandIsoAct",		kActionAnimation, 1.0 ),
+		anim( 21, 30,"oneFingerHoldIsoLoop",		kActionAnimation, 1.0 ),
+		anim( 191, 200,"oneFingerHoldDownLoop",		kActionAnimation, 1.0 ),
+		anim( 201, 240,"oneFingerFlickRightAct",	kActionAnimation, 1.0 ),
+	} ),
+
+	-- LightCreatureMini "butterfly" Animation
+	file( "CharFlyBeingMiniAAnim" ):add( {
+		 anim( 1, 30,      "move",	kActionAnimation, 1.0 ),
+		 anim( 31, 60,     "idle",	kActionAnimation, 1.0 ),
+		 anim( 11, 11,     "rest",	kActionAnimation, 1.0 ),
+		 anim( 61, 85,     "settleDown",	kActionAnimation, 1.0 ),
+		 anim( 85, 95,     "settleDownLoop",	kActionAnimation, 1.0 ),
+	} ),
+	file( "BirdFlyLod" ):add( {
+		 anim( 1,  10, "fly",			kStateAnimation, 0.1 ),
+	} ),
+	--AVIDELETE :add( file( "LightningFXAnim" )
+	--AVIDELETE 	 anim( 1,  30, "lightning1",	kActionAnimation, 1.0 ),
+	--AVIDELETE 	 anim( 31, 60, "lightning2",	kActionAnimation, 1.0 ),
+	--AVIDELETE	 )
+	file( "birdAnimFlyPose" ):add( {
+		 anim( 1,  10, "Fly",			kStateAnimation, 0.4 ),
+	} ),
+	file( "CharSkyRayAAnim" ):add( {
+		 anim( 1,  120, "critterMove",	kStateAnimation, 1 )
+			  :add( sound( 30, "MantaFlip", 1, 20 ) ),
+		 anim( 1,  120, "critterIdle",	kStateAnimation, 1 ),
+		 anim( 1,  120, "critterChase",	kStateAnimation, 1 ),
+		 anim( 1,  120, "critterFlee",	kStateAnimation, 1 ),
+		 anim( 1,	1, "critterFull",		kStateAnimation, 1 ),
+		 anim( 1, 1, "critterHungry",		kStateAnimation, 1 ),
+		 
+		 anim( 1,	 1,	  "critterMove1",	kActionAnimation, 1 ),
+		 anim( 121,150, "critterRoll",	kActionAnimation, 1 ),
+		 anim( 121,150, "critterChew",	kActionAnimation, 1 ),
+		 anim( 121,150, "critterBite",	kActionAnimation, 1 ),
+		 anim( 121,150, "critterBiteOpen",kActionAnimation, 1 ),
+		 anim( 121,150, "critterBiteDone",kActionAnimation, 1 ),
+		 anim( 121,150, "critterExcite",	kActionAnimation, 1 ),
+		 anim( 121,150, "critterAlert",	kActionAnimation, 1 )
+			  :add( sound( 0, "MantaRoll", 2, 30 ) ),
+	} ),
+	file( "CharSkyFishAAnim" ):add( {
+		 anim( 1,  10, "critterMove",		kStateAnimation, 0.8 ),
+		 anim( 1,  10, "critterIdle",		kStateAnimation, 0.1 ),
+		 anim( 1,  10, "critterChase",	kStateAnimation, 1.4 ),
+		 anim( 1,  10, "critterFlee",		kStateAnimation, 1 ),
+		 anim( 1,	1, "critterFull",		kStateAnimation, 1 ),
+		 anim( 1, 1, "critterHungry",		kStateAnimation, 1 ),
+		 
+		 anim( 1,  1,	  "critterMove1",	kActionAnimation, 0.6 ),
+		 anim( 51,  60, "critterRoll",	kActionAnimation, 0.6 ),
+		 anim( 51,  60, "critterChew",	kActionAnimation, 0.6 ),
+		 anim( 51,  60, "critterBite",	kActionAnimation, 1 ),
+		 anim( 51,  60, "critterBiteOpen",kActionAnimation, 1 ),
+		 anim( 51,  60, "critterBiteDone",kActionAnimation, 1 ),
+		 anim( 51,  60, "critterExcite",	kActionAnimation, 0.6 ),
+		 anim( 51,  60, "critterAlert",	kActionAnimation, 0.6 ),
+	} ),
+	file( "CharSkyTunaAnim" ):add( {
+		 anim( 1,  20, "critterIdle",			kStateAnimation, 1 ),
+		 anim( 21, 40, "critterMove",			kStateAnimation, 1 ),
+		 anim( 41, 60, "critterChase",		kStateAnimation, 1 ),
+		 anim( 61, 80, "critterFlee",			kStateAnimation, 1 ),
+		 anim( 201,201, "critterFull",		kStateAnimation, 1 ),
+		 anim( 282,202, "critterHungry",		kStateAnimation, 1 ),
+		 
+		 anim( 21, 40, "critterMove1",		kActionAnimation, 1 ),
+		 anim( 81, 100, "critterChew",		kActionAnimation, 1 ),
+		 anim( 101,106, "critterBite",		kActionAnimation, 1 ),
+		 anim( 106,106, "critterBiteOpen",	kActionAnimation, 1 ),
+		 anim( 107,120, "critterBiteDone",	kActionAnimation, 1 ),
+		 anim( 121,140, "critterRoll",		kActionAnimation, 1 ),
+		 anim( 141,160, "critterSpin",		kActionAnimation, 1 ),
+		 anim( 161,180, "critterExcite",		kActionAnimation, 1 ),
+		 anim( 181,200, "critterAlert",		kActionAnimation, 1 ),
+	} ),
+	file( "CharBirdAnim" ):add( {
+		 anim( 1,  10, "critterMove",		kStateAnimation, 0.6 )
+			  :add( sound( 0, "ravenflap", 1, 10 ) ),
+		 anim( 1,  10, "flyFlap",		kStateAnimation, 0.6 )
+			  :add( sound( 0, "BirdFlapStrong", 1, 40 ) ),
+		 anim( 21,  24, "critterIdle",	kStateAnimation, 0.1 ),
+		 anim( 11,  20, "landingFlap",	kStateAnimation, 1.4 ),
+		 anim( 22,  24, "awake",			kActionAnimation, 0.4 ),
+		 anim( 22,  24, "hop_bird",		kActionAnimation, 0.4 ),
+		 anim( 25,  26, "critterIdle1",	kActionAnimation, 0.4 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 27,  30, "critterIdle2",	kActionAnimation, 0.2 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 31,  40, "critterMove1",	kActionAnimation, 0.1 ),
+		 anim( 31,  31, "birdsoar",		kActionAnimation, 0.6 ),
+	} ),
+	file( "CharBirdDawnAnim" ):add( {
+		 anim( 1,  10, "critterMove",		kStateAnimation, 0.6 )
+			  :add( sound( 0, "ravenflap", 1, 10 ) ),
+		 anim( 1,  10, "flyFlap",		kActionAnimation, 0.6 )
+			  :add( sound( 0, "BirdFlapStrong", 1, 40 ) ),
+		 anim( 21,  21, "critterIdle",	kActionAnimation, 0.1 ),
+		 anim( 11,  20, "landingFlap",	kActionAnimation, 1.4 ),
+		 anim( 22,  24, "awake",			kActionAnimation, 0.4 ),
+		 anim( 22,  24, "hop_bird",		kActionAnimation, 0.4 ),
+		 anim( 25,  26, "critterIdle1",	kActionAnimation, 0.4 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 27,  30, "critterIdle2",	kActionAnimation, 0.2 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 31,  40, "critterMove1",	kActionAnimation, 0.1 ),
+		 anim( 41,  60, "birdsoar",		kActionAnimation, 0.4 ),
+	} ),
+	file( "CharBirdLowAnim" ):add( {
+		 anim( 1,  10, "critterMove",	kStateAnimation, 0.6 )
+			  :add( sound( 0, "ravenflap", 1, 10 ) ),
+		 anim( 1,  10, "flyFlap",	kStateAnimation, 0.6 )
+			  :add( sound( 0, "BirdFlapStrong", 1, 20 ):Volume( 0.3 ) ),
+		 anim( 21,  24, "critterIdle",	kStateAnimation, 0.1 ),
+		 anim( 11,  20, "landingFlap",	kStateAnimation, 1.4 ),
+		 anim( 22,  24, "awake",			kActionAnimation, 0.4 ),
+		 anim( 22,  24, "hop_bird",		kActionAnimation, 0.4 ),
+		 anim( 25,  26, "critterIdle1",	kActionAnimation, 0.4 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 27,  30, "critterIdle2",	kActionAnimation, 0.2 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 31,  40, "critterMove1",	kActionAnimation, 0.1 ),
+		 anim( 31,  31, "birdsoar",		kActionAnimation, 0.6 ),
+	} ),
+	file( "CharSkyRayCAnim" ):add( {
+		 anim( 31,  60, "critterIdle",	kStateAnimation, .3 )
+			  :add( sound( 1, "ravenflap", 1, 10 ) ),
+		 anim( 1,   30, "critterMove",	kStateAnimation, .3 ),
+		 anim( 31,  60, "critterIdle1",	kActionAnimation, 1 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 31,  59, "critterIdle2",	kActionAnimation, 1 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 61,  90, "critterMove1",	kActionAnimation, 1 ),
+		 anim( 91,  120, "critterStruggle",	kActionAnimation, 1 ),
+	} ),
+	file( "CharSkyRayHighAnim" ):add( {
+		 anim( 31,  60, "critterMove",	kStateAnimation, .3 )
+			  :add( sound( 1, "ravenflap", 1, 10 ) ),
+		 anim( 1,  30, "critterIdle",		kStateAnimation, .3 ),
+		 anim( 31,  60, "critterIdle1",	kActionAnimation, 1 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 31,  60, "critterIdle2",	kActionAnimation, 1 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 61,  90, "critterMove1",	kActionAnimation, 1 ),
+	} ),
+	file( "CharSkyRayYoungAnim" ):add( {
+		 anim( 31,  60, "critterMove",	kStateAnimation, .3 )
+			  :add( sound( 1, "ravenflap", 1, 10 ) ),
+		 anim( 1,  30, "critterIdle",		kStateAnimation, .3 ),
+		 anim( 31,  60, "critterIdle1",	kActionAnimation, 1 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 31,  60, "critterIdle2",	kActionAnimation, 1 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 61,  90, "critterMove1",	kActionAnimation, 1 ),
+	} ),
+	file( "CharSkyRayMotherAnim" ):add( {
+		 anim( 31,  60, "critterIdle",	kStateAnimation, .3 )
+			  :add( sound( 1, "ravenflap", 1, 10 ) ),
+		 anim( 1,  30, "critterMove",		kStateAnimation, .3 ),
+		 anim( 31,  60, "critterIdle1",	kActionAnimation, 1 )
+			  :add( sound( 0, "birdvocal", 1, 10 ) ),
+		 anim( 31,  60, "critterIdle2",	kActionAnimation, 1 )
+			  :add( sound( 0, "Birdpeck", 2, 25 ) ),
+		 anim( 11,  20, "takeoff",		kActionAnimation, 1.4 )
+			  :add( sound( 0 , "FMbirdlaunch4", 1, 20 ) ),
+		 anim( 11,  20, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 61,  90, "critterMove1",	kActionAnimation, 1 ),
+	} ),
+	file( "CharFishShopAAnim" ):add( {
+		 anim( 1,  12, "critterMove",	kStateAnimation, 0.1 ),
+		 anim( 1,  12, "critterIdle",	kStateAnimation, 0.4 ),
+		 anim( 1,  12, "landingFlap",	kStateAnimation, 1.4 ),
+		 anim( 1,  12, "awake",			kActionAnimation, 0.4 ),
+		 anim( 1,  12, "hop_bird",		kActionAnimation, 0.4 ),
+		 anim( 1,  12, "critterIdle1",	kActionAnimation, 0.4 ),
+		 anim( 1,  12, "critterIdle2",	kActionAnimation, 0.2 ),
+		 anim( 1,  12, "takeoff",		kActionAnimation, 1.4 ),
+		 anim( 1,  12, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 1,  1, "critterMove1",	kActionAnimation, 0.1 ),
+	} ),
+	file( "CharFishSmallAnim" ):add( {
+		 anim( 1,  10, "critterMove",	kStateAnimation, 0.4 ),
+		 anim( 11,  20, "critterIdle",	kStateAnimation, 0.6 ),
+		 anim( 21,  30, "critterTame",	kStateAnimation, 0.4 ),
+		 anim( 1,  10, "landingFlap",	kStateAnimation, 0.8 ),
+		 
+		 anim( 21,  30, "awake",			kActionAnimation, 0.4 ),
+	--		  :add( sound( 0, "fishsmallshout", 2, 50 ) )
+	--		  :add( sound( 0, "fishtone", 2, 50 ) ),
+		 anim( 1,  10, "takeoff",		kActionAnimation, 1.4 ),
+		 anim( 1,  10, "takeoffLoop",	kActionAnimation, 1.4 ),
+		 anim( 12,  12, "hop_bird",		kActionAnimation, 0.4 ),
+		 anim( 12,  12, "critterIdle1",	kActionAnimation, 0.4 ),
+		 anim( 12,  12, "critterIdle2",	kActionAnimation, 0.2 ),
+		 anim( 1,  10, "critterMove1",	kActionAnimation, 0.8 ),
+	} ),
+	file( "CharDarkStoneFingerAAnim" ):add( {
+		 anim( 31,   60, "idle",		kActionAnimation, 0.5 ),
+		 anim( 1,   30, "appear",		kActionAnimation, 0.5 ),
+		 anim( 61,   90, "shrink",	kActionAnimation, 0.5 ),
+		 anim( 90,   90, "dead",		kActionAnimation, 0.5 ),
+	} ),
+	file( "CharDarkStoneFingerBAnim" ):add( {
+		 anim( 31,   60, "idle",		kActionAnimation, 0.5 ),
+		 anim( 1,   30, "appear",		kActionAnimation, 0.5 ),
+		 anim( 61,   90, "shrink",	kActionAnimation, 0.5 ),
+		 anim( 90,   90, "dead",		kActionAnimation, 0.5 ),
+	} ),
+	file( "CharDarkStoneFingerCAnim" ):add( {
+		 anim( 31,   60, "idle",		kActionAnimation, 0.5 ),
+		 anim( 1,   30, "appear",		kActionAnimation, 0.5 ),
+		 anim( 61,   90, "shrink",	kActionAnimation, 0.5 ),
+		 anim( 90,   90, "dead",		kActionAnimation, 0.5 ),
+	} ),
+	file( "CharDarkStoneFingerDAnim" ):add( {
+		 anim( 31,   60, "idle",		kActionAnimation, 0.5 ),
+		 anim( 1,   30, "appear",		kActionAnimation, 0.5 ),
+		 anim( 61,   90, "shrink",	kActionAnimation, 0.5 ),
+		 anim( 90,   90, "dead",		kActionAnimation, 0.5 ),
+	} ),
+	file( "CharDarkStoneFingerEAnim" ):add( {
+		 anim( 31,   60, "idle",		kActionAnimation, 0.5 ),
+		 anim( 1,   30, "appear",		kActionAnimation, 0.5 ),
+		 anim( 61,   90, "shrink",	kActionAnimation, 0.5 ),
+		 anim( 90,   90, "dead",		kActionAnimation, 0.5 ),
+	} ),
+	-- Amy Birthday Cinematic Jacky Animation Practice
+
+	--AVIDELETE :add( file( "CharOreoAnim" )
+	--AVIDELETE	 anim( 1,   120, "runAround",	kActionAnimation, 0.5 ),
+	--AVIDELETE	 anim( 121,   150, "idle",	kActionAnimation, 0.5 ),
+	--AVIDELETE	 )
+	
+	file( "CharFishGroupAnim" ):add( {
+		 anim( 1,   60, "DayHubFishSwimLoop",	kActionAnimation, 0.5 ),
+		 anim( 61,   90, "DayHubFishDisturb",	kActionAnimation, 0.5 ),
+	} ),
+	file( "CharSittingGhostAnim" ):add( {
+		 anim( 1,   30, "idleLoop",	kActionAnimation, 0.5 ),
+		 anim( 31,   60, "lookUp",	kActionAnimation, 0.5 ),
+	} ),
+	file( "CineAncestorDawn000Anc" ):add( {
+		 anim( 1, 190, "walktoChild",         kActionAnimation, 1.0 ),
+		 anim( 190, 215, "stopNearFlame",		kActionAnimation, 1.0 ),
+		 anim( 205, 260, "lowerBody",			kActionAnimation, 1.0 ),
+		 anim( 260, 270, "lowerBodyEnd",		kActionAnimation, 1.0 ),
+		 anim( 270, 415, "raiseStick",		kActionAnimation, 1.0 ),
+		 anim( 415, 430, "raiseStickEnd",		kActionAnimation, 1.0 ),
+		 anim( 421, 480, "faceFix",			kActionAnimation, 1.0 ),
+		 anim( 480, 520, "seeChild",			kActionAnimation, 1.0 ),
+		 anim( 518, 525, "seeChildLoop",		kActionAnimation, 1.0 ),
+		 anim( 520, 535, "headThank",			kActionAnimation, 1.0 ),
+		 anim( 535, 550, "spinStart",			kActionAnimation, 1.0 ),
+		 anim( 550, 630, "spin",				kActionAnimation, 1.0 ),
+		 anim( 630, 660, "boat",				kActionAnimation, 1.0 ),
+		 anim( 650, 680, "turnToChild",		kActionAnimation, 1.0 ),
+		 anim( 680, 690, "turnToChildEnd",	kActionAnimation, 1.0 ),
+		 anim( 685, 790, "thank",				kActionAnimation, 1.0 ),
+		 anim( 791, 850, "uncham",			kActionAnimation, 1.0 ),
+		 anim( 850, 890, "unchamEnd",			kActionAnimation, 1.0 ),
+	} ),
+
+	file( "NightShelfBroken_01_Anim" ):add( {
+		anim( 1, 60, "transition",         kActionAnimation, 1.0 ),
+	} ),
+
+
+
+	file( "CineAncestorDay000Anc" ):add( {
+		anim( 594, 640, "cutSceneDaySleepLoop",		kActionAnimation, 1.0 ),
+		 anim( 639, 757, "cutSceneDaySleepToWakeUp",	kActionAnimation, 1.0 ),
+		 anim( 20, 58, "cutSceneDayWakeUp",		kActionAnimation, 1.0 ),
+		 anim( 49, 155, "cutSceneDayCharge",		kActionAnimation, 1.0 ),
+		 anim( 155, 158, "cutSceneDayChargeLoop",	kActionAnimation, 1.0 ),
+		 anim( 159, 592, "cutSceneDayScene",		kActionAnimation, 1.0 ),
+		 anim( 592, 592, "cutSceneDayEnd",		kActionAnimation, 1.0 ),
+	} ),
+	file( "CineAncestorDay000Butterfly" ):add( {
+		 anim( 1,  261, "cutSceneDay",			kActionAnimation, 1.0 ),
+		 anim( 261,  261, "cutSceneDayEnd",		kActionAnimation, 1.0 ),
+	} ),
+	file( "CineAncestorRain000Anc" ):add( {
+		 anim( 1, 50, "ancRainAncSitLoop",		kActionAnimation, 1.0 ),
+		 anim( 50, 825, "ancRainAncScene",	kActionAnimation, 1.0 ),
+	} ),
+	file( "CineAncestorRain000Battery" ):add( {
+		anim( 1,  50, "ancRainBatteryLoop",			kActionAnimation, 1.0 ),
+		 anim( 50,  825, "ancRainBatteryScene",			kActionAnimation, 1.0 ),
+		 anim( 825,  825, "ancRainBatteryEndLoop",			kActionAnimation, 1.0 ),
+	} ),
+	file( "CharElderDAnimSceneA" ):add( {
+		 anim( 1,	   350, "cutScene",			kActionAnimation, 1.0 ),
+		 anim( 351,  360, "cutSceneloop",		kActionAnimation, 1.0 ),
+		 anim( 361,  385, "winL",				kActionAnimation, 1.0 ),
+		 anim( 386,  390, "winLloop",			kActionAnimation, 1.0 ),
+		 anim( 391,  415, "winR",				kActionAnimation, 1.0 ),
+		 anim( 416,  420, "winRloop",			kActionAnimation, 1.0 ),
+	} ),
+	file( "CharElderEAnimSceneA" ):add( {
+		 anim( 1,    350, "cutScene",			kActionAnimation, 1.0 ),
+		 anim( 351,  360, "cutSceneloop",		kActionAnimation, 1.0 ),
+		 anim( 361,  385, "winL",				kActionAnimation, 1.0 ),
+		 anim( 386,  390, "winLloop",			kActionAnimation, 1.0 ),
+		 anim( 391,  415, "winR",				kActionAnimation, 1.0 ),
+		 anim( 416,  420, "winRloop",			kActionAnimation, 1.0 ),
+	} ),
+	file( "SunsetStarAAnim" ):add( {
+		 anim( 1,  240, "cutScene",			kActionAnimation, 1.0 ),
+	} ),
+	file( "SunsetStarBAnim" ):add( {
+		 anim( 1,  240, "cutScene",			kActionAnimation, 1.0 ),
+	} ),
+	--AVIDELETE:add( file( "CharSkyElderBProtoAnim" )
+	--AVIDELETE	 anim( 1,   30, "loop1",				kActionAnimation, 0.5 ),
+	--AVIDELETE	 anim( 1,   30, "loop1snor",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorSnor", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 31,  60, "loop1sneeze",		kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorSneeze", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 61,  90, "loop1kick",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorAnnoyS", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorKick", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 8, "DayAncestorFootM", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 24, "DayAncestorFootS", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 91, 120, "loop1to2",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorStrech", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorPose1to2", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 121,150, "loop2",				kActionAnimation, 0.5 ),
+	--AVIDELETE	 anim( 121,150, "loop2snor",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorSnor", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 151,180, "loop2kick",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorAnnoyL", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 1, "DayAncestorKick", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 8, "DayAncestorKick", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 12, "DayAncestorFootL", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 24, "DayAncestorFootM", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 181,210, "loop2swipe",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorAnnoyL", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorSwipe", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 211,240, "loop2to3",			kActionAnimation, 0.5 )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorStrech", 5, 40 ) )
+	--AVIDELETE		  :add( sound( 0, "DayAncestorPose2to3", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 241,270, "loop3",				kActionAnimation, 0.5 ),
+	--AVIDELETE	 anim( 241,270, "loop3snor",			kActionAnimation, 0.5 )
+--	--AVIDELETE		  :add( sound( 0, "DayAncestorSnor", 5, 40 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 271,300, "loop3to2",			kActionAnimation, 0.5 ),
+	--AVIDELETE	 )
+	--AVIDELETE:add( file( "JarAAnim" )
+	--AVIDELETE	 anim( 1,   30, "shake",				kActionAnimation, 0.5 ),
+	--AVIDELETE	 )
+	--AVIDELETE:add( file( "JarBAnim" )
+	--AVIDELETE	 anim( 1,   30, "shake",				kActionAnimation, 0.5 ),
+	--AVIDELETE	 )
+	--AVIDELETE     )
+
+	-- DEER
+	file( "CharDeerAAnim" ):add( {
+		 anim( 1,   6, "idle",			kActionAnimation, 0.2 ),
+		 anim( 7,  12, "idleRandom1",		kActionAnimation, 0.2 ),
+		 anim( 13,  18, "idleRandom2",	kActionAnimation, 0.2 ),
+		 anim( 19,  32, "run",			kActionAnimation, 0.2 ),
+		 anim( 33,  39, "enterSleep",		kActionAnimation, 0.2 ),
+		 anim( 39,  44, "sleep",			kActionAnimation, 0.2 ),
+		 anim( 44,  50, "exitSleep",		kActionAnimation, 0.2 ),
+		 anim( 51,  57, "enterBored",		kActionAnimation, 0.2 ),
+		 anim( 57,  62, "bored",			kActionAnimation, 0.2 ),
+		 anim( 62,  68, "exitBored",		kActionAnimation, 0.2 ),
+		 anim( 69,  82, "walk",			kActionAnimation, 0.2 ),
+		 anim( 83,  96, "turnL",			kActionAnimation, 0.2 ),
+		 anim( 97, 110, "turnR",			kActionAnimation, 0.2 ),
+		 
+		 anim( 19,  32, "critterMove",	kStateAnimation, 0.2 ),
+		 anim( 1,  6, "critterIdle",		kStateAnimation, 0.1 ),
+		 
+		 anim( 7,  12, "critterIdle1",	kActionAnimation, 0.2 ),
+		 anim( 13,  18, "critterIdle2",	kActionAnimation, 0.2 ),
+		 
+		 anim( 1,  6, "deerIdle",			kActionAnimation, 0.1 ),
+		 anim( 7,  12, "deerAlert",		kActionAnimation, 0.1 ),
+		 anim( 13,  16, "deerRearUp",		kActionAnimation, 0.1 ),
+		 anim( 17,  18, "deerStomp",		kActionAnimation, 0.1 ),
+		 anim( 13,  18, "deerJump",		kActionAnimation, 0.1 ),
+		 anim( 19,  32, "deerRun",		kActionAnimation, 0.1 ),
+	--		  :add( sound( 0, "deerwhoosh", 10, 80 ) ),
+	} ),
+	-- GHOST DEER
+	file( "CharGhostDeerAAnim" ):add( {
+		 anim( 1,   6, "idle",			kActionAnimation, 0.2 ),
+		 anim( 7,  12, "idleRandom1",		kActionAnimation, 0.2 ),
+		 anim( 13,  18, "idleRandom2",	kActionAnimation, 0.2 ),
+		 anim( 19,  32, "run",			kActionAnimation, 0.2 ),
+		 anim( 33,  39, "enterSleep",		kActionAnimation, 0.2 ),
+		 anim( 39,  44, "sleep",			kActionAnimation, 0.2 ),
+		 anim( 44,  50, "exitSleep",		kActionAnimation, 0.2 ),
+		 anim( 51,  57, "enterBored",		kActionAnimation, 0.2 ),
+		 anim( 57,  62, "bored",			kActionAnimation, 0.2 ),
+		 anim( 62,  68, "exitBored",		kActionAnimation, 0.2 ),
+		 anim( 69,  82, "walk",			kActionAnimation, 0.2 ),
+		 anim( 83,  96, "turnL",			kActionAnimation, 0.2 ),
+		 anim( 97, 110, "turnR",			kActionAnimation, 0.2 ),
+		 
+		 anim( 19,  32, "critterMove",	kStateAnimation, 0.2 ),
+		 anim( 1,  6, "critterIdle",		kStateAnimation, 0.1 ),
+		 
+		 anim( 7,  12, "critterIdle1",	kActionAnimation, 0.2 ),
+		 anim( 13,  18, "critterIdle2",	kActionAnimation, 0.2 ),
+		 
+		 anim( 1,  6, "deerIdle",			kActionAnimation, 0.1 ),
+		 anim( 7,  12, "deerAlert",		kActionAnimation, 0.1 ),
+		 anim( 13,  16, "deerRearUp",		kActionAnimation, 0.1 ),
+		 anim( 17,  18, "deerStomp",		kActionAnimation, 0.1 ),
+		 anim( 13,  18, "deerJump",		kActionAnimation, 0.1 ),
+		 anim( 19,  32, "deerRun",		kActionAnimation, 0.1 ),
+	--		  :add( sound( 0, "deerwhoosh", 10, 80 ) ),
+	} ),
+	-- STAR DEER
+	file( "CharStarDeerAAnim" ):add( {
+		 anim( 1,   6, "idle",			kActionAnimation, 0.2 ),
+		 anim( 7,  12, "idleRandom1",		kActionAnimation, 0.2 ),
+		 anim( 13,  18, "idleRandom2",	kActionAnimation, 0.2 ),
+		 anim( 19,  32, "run",			kActionAnimation, 0.2 ),
+		 anim( 33,  39, "enterSleep",		kActionAnimation, 0.2 ),
+		 anim( 39,  44, "sleep",			kActionAnimation, 0.2 ),
+		 anim( 44,  50, "exitSleep",		kActionAnimation, 0.2 ),
+		 anim( 51,  57, "enterBored",		kActionAnimation, 0.2 ),
+		 anim( 57,  62, "bored",			kActionAnimation, 0.2 ),
+		 anim( 62,  68, "exitBored",		kActionAnimation, 0.2 ),
+		 anim( 69,  82, "walk",			kActionAnimation, 0.2 ),
+		 anim( 83,  96, "turnL",			kActionAnimation, 0.2 ),
+		 anim( 97, 110, "turnR",			kActionAnimation, 0.2 ),
+	} ),
+	-- BULL
+	file( "CharBullAAnim" ):add( {
+		 anim( 1,   20, "idle",			kActionAnimation, 0.2 ),
+		 anim( 21,  40, "run",			kActionAnimation, 0.2 ),
+	--		  :add( sound( 0, "creaturebreath", 1, 100 ) ),
+		 anim( 41,  60, "hit",			kActionAnimation, 0.2 ),
+	--		  :add( sound( 0, "creatureroarfly", 1, 100 ) ),
+		 anim( 61,  80, "transform",		kActionAnimation, 0.2 ),
+		 anim( 80,  80, "transformEnd",	kActionAnimation, 0.2 ),
+	} ),
+	-- BULL MASK
+	file( "CharBullMaskAAnim" ):add( {
+		 anim( 1,   1, "idle",			kActionAnimation, 0.2 ),
+		 anim( 1,  10, "shake",			kActionAnimation, 0.2 ),
+		 anim( 11,  20, "open",			kActionAnimation, 0.2 ),
+		 anim( 20,  20, "openEnd",		kActionAnimation, 0.2 ),
+	} ),
+	-- MOOSE
+	file( "CharCloudMooseLargeAnim" ):add( {
+		 anim( 1,   6, "idle",			kActionAnimation, 0.2 ),
+		 anim( 7,  12, "idleRandom1",		kActionAnimation, 0.2 ),
+		 anim( 13,  18, "idleRandom2",	kActionAnimation, 0.2 ),
+		 anim( 19,  32, "run",			kActionAnimation, 0.2 ),
+		 anim( 33,  39, "enterSleep",		kActionAnimation, 0.2 ),
+		 anim( 39,  44, "sleep",			kActionAnimation, 0.2 ),
+		 anim( 44,  50, "exitSleep",		kActionAnimation, 0.2 ),
+		 anim( 51,  57, "enterBored",		kActionAnimation, 0.2 ),
+		 anim( 57,  62, "bored",			kActionAnimation, 0.2 ),
+		 anim( 62,  68, "exitBored",		kActionAnimation, 0.2 ),
+		 anim( 69,  82, "walk",			kActionAnimation, 0.2 ),
+		 anim( 83,  96, "turnL",			kActionAnimation, 0.2 ),
+		 anim( 97, 110, "turnR",			kActionAnimation, 0.2 ),
+		 anim( 111, 124, "swim",			kActionAnimation, 0.2 ),
+	} ),
+	-- Crab
+	file( "CharCrabAAnim" ):add( {
+		 anim( 30,  30, "idle",			kActionAnimation, 0.2 ),
+		 anim( 1,   1, "hide",			kActionAnimation, 0.2 ),
+		 anim( 11,  20, "run",			kActionAnimation, 0.2 )
+			  :add( sound( 3, "crawlerstep", .5, 7.5 ) )
+			  :add( sound( 4, "crabchatter1", .5, 5.0 ) )
+			  :add( sound( 8, "crawlerstep", .5, 7.5 ) ),
+		 anim( 11,  20, "pickedUp",		kActionAnimation, 0.2 )
+			  :add( sound( 0, "crabmove2", .5, 7.5 ) )
+			  :add( sound( 1, "crabchatter2", .5, 5.0 ) )
+			  :add( sound( 4, "crabchatter2", .5, 5.0 ) ),
+		 anim( 21,  26, "enterHide",		kActionAnimation, 0.2 )
+			  :add( sound( 0, "crabmove1", .5, 7.5 ) )
+			  :add( sound( 1, "crabdrop1", .5, 7.5 ) )
+			  :add( sound( 2, "crabdrop2", .5, 7.5 ) ),
+		 anim( 27,  30, "exitHide",		kActionAnimation, 0.2 )
+			  :add( sound( 0, "crabmove2", .5, 7.5 ) ),
+		 anim( 1,  10, "shocked",			kActionAnimation, 0.2 )
+			  :add( sound( 0, "crabmove1", .5, 7.5 ) )
+			  :add( sound( 2, "crabmove2", .5, 7.5 ) ),
+		 anim( 31, 40, "flip",		    kActionAnimation, 0.2 )
+			  :add( sound( 1, "crabmove2", .5, 7.5 ) )
+			  :add( sound( 3, "crabmove1", .5, 7.5 ) ),
+		 anim( 41, 50, "eat",				kActionAnimation, 0.2 ),
+	} ),
+	-- Oreo
+	--AVIDELETE:add( file( "CharOreoAAnim" )
+	--AVIDELETE	 anim( 30,  30, "oreoIdle",		kActionAnimation, 0.2 ),
+	--AVIDELETE	 anim( 26,  26, "oreoHide",		kActionAnimation, 0.2 ),
+	--AVIDELETE	 anim( 11,  20, "oreoRun",		kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 3, "crawlerstep", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 4, "crabchatter1", .5, 5.0 ) )
+	--AVIDELETE		  :add( sound( 8, "crawlerstep", .5, 7.5 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 11,  20, "oreoPickedUp",		kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 0, "crabmove2", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 1, "crabchatter2", .5, 5.0 ) )
+	--AVIDELETE		  :add( sound( 4, "crabchatter2", .5, 5.0 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 21,  26, "oreoEnterHide",	kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 0, "crabmove1", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 1, "crabdrop1", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 2, "crabdrop2", .5, 7.5 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 27,  30, "oreoExitHide",	kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 0, "crabmove2", .5, 7.5 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 1,  10, "oreoShocked",		kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 0, "crabmove1", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 2, "crabmove2", .5, 7.5 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 31, 40, "oreoFlip",		kActionAnimation, 0.2 )
+	--AVIDELETE		  :add( sound( 1, "crabmove2", .5, 7.5 ) )
+	--AVIDELETE		  :add( sound( 3, "crabmove1", .5, 7.5 ) )
+	--AVIDELETE		  )
+	--AVIDELETE	 anim( 41, 50, "oreoEat",			kActionAnimation, 0.2 ),
+	--AVIDELETE	 )
+	file( "SpWindowsAAnim" ):add( {
+		 anim( 2,  3, "openBoth",			kActionAnimation, 0.2 )
+			  :add( sound( 0, "windowopen", 1, 10 ) ),
+		 anim( 4,  4, "openBothIdle",		kActionAnimation, 0.2 ),
+		 
+		 anim( 2,  2, "openRightIdle",	kActionAnimation, 0.2 ),
+		 anim( 3,  3, "openRightMoreIdle",kActionAnimation, 0.2 ),
+		 anim( 6,  6, "openLeftIdle",		kActionAnimation, 0.2 ),
+		 anim( 5,  5, "openLeftMoreIdle",	kActionAnimation, 0.2 ),
+		 
+		 anim( 1,  1, "closeBothIdle",	kActionAnimation, 0.2 ),
+		 anim( 5,  6, "closeBoth",		kActionAnimation, 0.2 )
+			  :add( sound( 0, "windowclose", 1, 10 ) ),
+	} ),
+	file( "FlyingBoatAnim" ):add( {
+		 anim( 1,  20, "idle",			kActionAnimation, 0.2 ),
+		 anim( 21, 40, "awake",			kActionAnimation, 0.2 ),
+		 anim( 41, 60, "move",			kActionAnimation, 0.2 ),
+	} ),
+	file( "StoneBoat_03_Anim" ):add( {
+		 anim( 1,   30, "idle",			kActionAnimation, 0.2 ),
+		 anim( 31,  60, "awake",			kActionAnimation, 0.2 ),
+		 anim( 61, 120, "move",			kActionAnimation, 0.2 ),
+		 anim( 121,150, "moveShort",		kActionAnimation, 0.2 ),
+		 anim( 151,180, "shake",			kActionAnimation, 0.2 ),
+		 anim( 181,210, "moveIdle",		kActionAnimation, 0.2 ),
+		 anim( 211,240, "sleep",			kActionAnimation, 0.2 ),
+		 anim( 241,270, "shakeIdle",		kActionAnimation, 0.2 ),
+	} ),
+	file( "StoneBoat_04_Anim" ):add( {
+		anim( 1,   30, "idle",			kActionAnimation, 0.2 ),
+		anim( 31,  60, "awake",			kActionAnimation, 0.2 ),
+		anim( 61, 120, "move",			kActionAnimation, 0.2 ),
+		anim( 121,150, "moveShort",		kActionAnimation, 0.2 ),
+		anim( 151,180, "shake",			kActionAnimation, 0.2 ),
+		anim( 181,210, "moveIdle",		kActionAnimation, 0.2 ),
+		anim( 211,240, "sleep",			kActionAnimation, 0.2 ),
+		anim( 241,270, "shakeIdle",		kActionAnimation, 0.2 ),
+	} ),
+	file( "StoneBoat_05_Anim" ):add( {
+		anim( 1,   30, "idle",			kActionAnimation, 0.2 ),
+		anim( 31,  60, "awake",			kActionAnimation, 0.2 ),
+		anim( 61, 120, "move",			kActionAnimation, 0.2 ),
+		anim( 121,150, "moveShort",		kActionAnimation, 0.2 ),
+		anim( 151,180, "shake",			kActionAnimation, 0.2 ),
+		anim( 181,210, "moveIdle",		kActionAnimation, 0.2 ),
+		anim( 211,240, "sleep",			kActionAnimation, 0.2 ),
+		anim( 241,270, "shakeIdle",		kActionAnimation, 0.2 ),
+	} ),
+	file( "StoneBoat_06_Anim" ):add( {
+		anim( 1,   30, "idle",			kActionAnimation, 0.2 ),
+		anim( 31,  60, "awake",			kActionAnimation, 0.2 ),
+		anim( 61, 120, "move",			kActionAnimation, 0.2 ),
+		anim( 121,150, "moveShort",		kActionAnimation, 0.2 ),
+		anim( 151,180, "shake",			kActionAnimation, 0.2 ),
+		anim( 181,210, "moveIdle",		kActionAnimation, 0.2 ),
+		anim( 211,240, "sleep",			kActionAnimation, 0.2 ),
+		anim( 241,270, "shakeIdle",		kActionAnimation, 0.2 ),
+	} ),
+	file( "RUSSELL_UMBRELLA_ANIM" ):add( {
+		 anim( 1,  1, "idleUmbrella",		kStateAnimation, 1.2 ),
+	} ),
+	file( "FlagAAnim" ):add( {
+		 anim( 1,  12, "flagALoop",	kActionAnimation, 0.2 ),
+	} ),
+	file( "BoneSpine_02AAnim" ):add( {
+		 anim( 1,  1,  "default", 	kActionAnimation, 0.2 ),
+		 anim( 1,  20, "destroy",	kActionAnimation, 0.1 )
+			:add( sound( 1, "BigBoneDestroy", 10, 100 ) ),
+	} ),
+	file( "BoneSpine_02BAnim" ):add( {
+		anim( 1,  1,  "default", 	kActionAnimation, 0.2 ),
+		anim( 1,  20, "destroy",	kActionAnimation, 0.1 )
+			:add( sound( 1, "BigBoneDestroy", 10, 100 ) ),
+	} ),
+	file( "BoneSpine_02CAnim" ):add( {
+		anim( 1,  1,  "default", 	kActionAnimation, 0.2 ),
+		anim( 1,  20, "destroy",	kActionAnimation, 0.1 )
+			:add( sound( 1, "BigBoneDestroy", 10, 100 ) ),
+	} ),
+	file( "BoneSpine_02DAnim" ):add( {
+		anim( 1,  1,  "default", 	kActionAnimation, 0.2 ),
+		anim( 1,  20, "destroy",	kActionAnimation, 0.1 )
+			:add( sound( 1, "BigBoneDestroy", 5, 50 ) ),
+	} ),
+	file( "FlagBAnim" ):add( {
+		 anim( 31, 60, "flagWave",	kActionAnimation, 1.0 ),
+		 anim( 1,  30, "flagIdle",	kActionAnimation, .5 ),
+	} ),
+	file( "FlagCAnim" ):add( {
+		 anim( 31, 60, "flagWave",	kActionAnimation, 1.0 ),
+		 anim( 1,  30, "flagIdle",	kActionAnimation, .5 ),
+	} ),
+	file( "WindPowerplantAAnim" ):add( {
+		 anim( 1,  12, "windPowerALoop",	kActionAnimation, 0.2 ),
+	} ),
+	file( "CloudGateBAnim" ):add( {
+		 anim( 1,  1,	"centerStart",	kActionAnimation, 0.2 ),
+		 anim( 1,  30,	"centerRotate",	kActionAnimation, 0.2 ),
+		 anim( 31,  60,	"doorOpening",	kActionAnimation, 0.2 ),
+		 anim( 60,  60,	"doorOpen",	kActionAnimation, 0.2 ),
+	} ),
+	file( "StoneSwordAAnim" ):add( {
+		 anim( 1,  10,	"shake",	kActionAnimation, 0.2 ),
+		 anim( 11, 20,	"break",	kActionAnimation, 0.2 ),
+	--		  :add( sound( 0, "lockbreak", 1, 20 ) ),
+		 anim( 20, 20,	"breakComplete",	kActionAnimation, 0.2 ),
+	} ),
+	file( "PropChestAnim" ):add( {
+		 anim( 1,   1,	 "closed",	kActionAnimation, 0.2 ),
+		 anim( 1,  10,	 "jiggle",	kActionAnimation, 0.2 ),
+		 anim( 11, 20,	 "open",	kActionAnimation, 0.2 ),
+		 anim( 20, 20,	 "opened",	kActionAnimation, 0.2 ),
+		 anim( 21, 30,	 "close",	kActionAnimation, 0.2 ),
+	} ),
+	file( "CandleFruitAnim" ):add( {
+		 anim( 1,  10,	 "hangIdle",	kStateAnimation, 0.2 ),
+		 anim( 11, 20,	 "fall",	kActionAnimation, 0.2 ),
+		 anim( 21, 30,	 "formIntoCandle",	kActionAnimation, 0.2 )
+			  :add( sound( 0, "CandleFruitsFall", 1, 25 ) ),
+		 anim( 30, 30,	 "fallenIdle",	kStateAnimation, 0.2 ),
+	} ),
+	file( "CineCharBirthDawn" ):add( {
+		 anim( 1,32, "charBirth000WakeUpStartLoop",kActionAnimation, 0.3 ),
+		 anim( 32,190, "charBirth010WakeUp",kActionAnimation, 0.5 ),
+		 anim( 190,190, "charBirth010WakeUpLoop",kActionAnimation, 0.5 ),
+	} ),
+
+	pack( "CharKidAnimGroundNav", "CharKidAnimGroundNav" ):add( {
+		 animL( 80, 88, "leapFromStandL" ),
+		 animR( 80, 88, "leapFromStandR" ),
+		 animL( 83, 88, "leapFromStandFirstL" ),
+		 animR( 83, 88, "leapFromStandFirstR" ),
+		 animL( 88, 98, "jumpAscendFirstL" ),
+		 animR( 88, 98, "jumpAscendFirstR" ),
+		 animL( 98, 98, "jumpAscendFirstLoopL" ),
+		 animR( 98, 98, "jumpAscendFirstLoopR" ),
+		 animL( 98, 102, "jumpDescendFirstL" ),
+		 animR( 98, 102, "jumpDescendFirstR" ),
+		 animL( 102, 102, "jumpDescendFirstLoopL" ),
+		 animR( 102, 102, "jumpDescendFirstLoopR" ),
+		 animL( 88, 88, "leapFromStandFirstLoopL" ):removeRootMotionXZ(),
+		 animR( 88, 88, "leapFromStandFirstLoopR" ):removeRootMotionXZ(),
+
+		 animL( 379, 379, "anticipationL" ):removeRootMotion(),
+		 animR( 379, 379, "anticipationR" ):removeRootMotion(),
+		 animL( 830, 835, "windUpL" ):removeRootMotionXZ(),
+		 animR( 830, 835, "windUpR" ):removeRootMotionXZ(),
+		 animL( 835, 835, "windUpLoopL" ):removeRootMotionXZ(),
+		 animR( 835, 835, "windUpLoopR" ):removeRootMotionXZ(),
+		 animL( 71, 81, "getUpFL" ):add( sound( 0, "smallfabric", 3, 60 ) ),
+		 animR( 71, 81, "getUpFR" ):add( sound( 0, "smallfabric", 3, 60 ) ),
+		 animL( 5, 10, "leapFromRunBL" ),
+		 animR( 5, 10, "leapFromRunBR" ),
+		 animL( 11, 18, "runAscendBL" ),
+		 animR( 11, 18, "runAscendBR" ),
+		 animL( 20, 25, "leapFromStandBL" ),
+		 animR( 20, 25, "leapFromStandBR" ),
+		 animL( 35, 40, "leapFromSlideBL" ),
+		 animR( 35, 40, "leapFromSlideBR" ),
+		 animL( 52, 57, "leapFromStandSmlL" ),
+		 animR( 52, 57, "leapFromStandSmlR" ),
+		 animL( 57, 60, "jumpAscendSmlL" ),
+		 animR( 57, 60, "jumpAscendSmlR" ),
+		 animL( 60, 60, "jumpAscendSmlLoopL" ),
+		 animR( 60, 60, "jumpAscendSmlLoopR" ),
+		 animL( 62, 67, "leapFromStandSmlL2" ),
+		 animR( 62, 67, "leapFromStandSmlR2" ),
+		 animL( 67, 70, "jumpAscendSmlL2" ),
+		 animR( 67, 70, "jumpAscendSmlR2" ),
+		 animL( 70, 70, "jumpAscendSmlLoopL2" ),
+		 animR( 70, 70, "jumpAscendSmlLoopR2" ),
+		 animL( 465,470, "leapFromStandSmlL3" ),
+		 animR( 465, 470, "leapFromStandSmlR3" ),
+		 animL( 470, 473, "jumpAscendSmlL3" ),
+		 animR( 470, 473, "jumpAscendSmlR3" ),
+		 animL( 473, 473, "jumpAscendSmlLoopL3" ),
+		 animR( 473, 473, "jumpAscendSmlLoopR3" ),
+		 animL( 60, 64, "jumpSmlToSlideL" ):ease( kEaseOut, 1.5 ):removeRootMotionY(),
+		 animR( 60, 64, "jumpSmlToSlideR" ):ease( kEaseOut, 1.5 ):removeRootMotionY(),
+		 animL( 64, 64, "jumpSmlToSlideLoopL" ):removeRootMotionY(),
+		 animR( 64, 64, "jumpSmlToSlideLoopR" ):removeRootMotionY(),
+		 animL( 780, 783, "leapFromRunUpL2" ),
+		 animR( 780, 783, "leapFromRunUpR2" ),
+		 animL( 784, 789, "jumpAscendUpL2" ):ease( kEaseOut, 2.0 ),
+		 animR( 784, 789, "jumpAscendUpR2" ):ease( kEaseOut, 2.0 ),
+		 animL( 789, 789, "jumpAscendUpLoopL2" ),
+		 animR( 789, 789, "jumpAscendUpLoopR2" ),
+		 animL( 789, 793, "jumpDescendUpL2" ),
+		 animR( 789, 793, "jumpDescendUpR2" ),
+		 animL( 793, 793, "jumpDescendUpLoopL2" ),
+		 animR( 793, 793, "jumpDescendUpLoopR2" ),
+		 animL( 344, 349, "jumpAscendUpL" ):ease( kEaseOut, 2.0 ),
+		 animR( 344, 349, "jumpAscendUpR" ):ease( kEaseOut, 2.0 ),
+		 animL( 349, 349, "jumpAscendUpLoopL" ),
+		 animR( 349, 349, "jumpAscendUpLoopR" ),
+		 animL( 349, 353, "jumpDescendUpL" ),
+		 animR( 349, 353, "jumpDescendUpR" ),
+		 animL( 353, 353, "jumpDescendUpLoopL" ),
+		 animR( 353, 353, "jumpDescendUpLoopR" ),
+
+		animL( 1052, 1055, "leapFromRunUpSmlL1" ),
+		animR( 1052, 1055, "leapFromRunUpSmlR1" ),
+		animL( 1055, 1060, "jumpAscendUpSmlL1" ):ease( kEaseOut, 2.0 ),
+		animR( 1055, 1060, "jumpAscendUpSmlR1" ):ease( kEaseOut, 2.0 ),
+		animL( 1060, 1060, "jumpAscendUpSmlLoopL1" ),
+		animR( 1060, 1060, "jumpAscendUpSmlLoopR1" ),
+		animL( 1060, 1063, "jumpDescendUpSmlL1" ),
+		animR( 1060, 1063, "jumpDescendUpSmlR1" ),
+
+		animL( 1065, 1068, "leapFromRunUpSmlL2" ),
+		animR( 1065, 1068, "leapFromRunUpSmlR2" ),
+		animL( 1068, 1073, "jumpAscendUpSmlL2" ):ease( kEaseOut, 2.0 ),
+		animR( 1068, 1073, "jumpAscendUpSmlR2" ):ease( kEaseOut, 2.0 ),
+		animL( 1073, 1073, "jumpAscendUpSmlLoopL2" ),
+		animR( 1073, 1073, "jumpAscendUpSmlLoopR2" ),
+		animL( 1073, 1076, "jumpDescendUpSmlL2" ),
+		animR( 1073, 1076, "jumpDescendUpSmlR2" ),
+
+		animL( 1080, 1083, "leapFromRunDownSmlL1" ),
+		animR( 1080, 1083, "leapFromRunDownSmlR1" ),
+		animL( 1083, 1086, "jumpAscendDownSmlL1" ):ease( kEaseOut, 2.0 ),
+		animR( 1083, 1086, "jumpAscendDownSmlR1" ):ease( kEaseOut, 2.0 ),
+		animL( 1086, 1086, "jumpAscendDownSmlLoopL1" ),
+		animR( 1086, 1086, "jumpAscendDownSmlLoopR1" ),
+		animL( 1086, 1088, "jumpDescendDownSmlL1" ),
+		animR( 1086, 1088, "jumpDescendDownSmlR1" ),
+		animL( 1088, 1095, "jumpLandDownSmlL1" ),
+		animR( 1088, 1095, "jumpLandDownSmlR1" ),
+
+		animL( 1100, 1103, "leapFromRunDownSmlL2" ),
+		animR( 1100, 1103, "leapFromRunDownSmlR2" ),
+		animL( 1103, 1106, "jumpAscendDownSmlL2" ):ease( kEaseOut, 2.0 ),
+		animR( 1103, 1106, "jumpAscendDownSmlR2" ):ease( kEaseOut, 2.0 ),
+		animL( 1106, 1106, "jumpAscendDownSmlLoopL2" ),
+		animR( 1106, 1106, "jumpAscendDownSmlLoopR2" ),
+		animL( 1106, 1108, "jumpDescendDownSmlL2" ),
+		animR( 1106, 1108, "jumpDescendDownSmlR2" ),
+		animL( 1108, 1115, "jumpLandDownSmlL2" ),
+		animR( 1108, 1115, "jumpLandDownSmlR2" ),
+
+
+		 animL( 131, 139, "jumpToSlideL" ):removeRootMotionY(),
+		 animR( 131, 139, "jumpToSlideR" ):removeRootMotionY(),
+		 animL( 140, 140, "slideLoopL" ):removeRootMotionY(),
+		 animR( 140, 140, "slideLoopR" ):removeRootMotionY(),
+		 animL( 150, 152, "leapFromSlideR1" ):removeRootMotionY(),
+		 animR( 150, 152, "leapFromSlideL1" ):removeRootMotionY(),
+		 animL( 340, 344, "leapFromRunUpL" ),
+		 animR( 340, 344, "leapFromRunUpR" ),
+		 
+		 animL( 158, 164, "weakLeapFromRunL1" ):removeRootMotionY(),
+		 animR( 158, 164, "weakLeapFromRunR1" ):removeRootMotionY(),
+		 animL( 164, 170, "weakRunAscendL1" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animR( 164, 170, "weakRunAscendR1" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animL( 170, 170, "weakRunAscendLoopL1" ):removeRootMotionY(),
+		 animR( 170, 170, "weakRunAscendLoopR1" ):removeRootMotionY(),
+		 animL( 170, 175, "weakRunDescendL1" ):removeRootMotionY(),
+		 animR( 170, 175, "weakRunDescendR1" ):removeRootMotionY(),
+		 animL( 175, 175, "weakRunDescendLoopL1" ):removeRootMotionY(),
+		 animR( 175, 175, "weakRunDescendLoopR1" ):removeRootMotionY(),
+
+		animL( 1052, 1055, "weakLeapFromRunUpSmlL" ):removeRootMotionY(),
+		animR( 1052, 1055, "weakLeapFromRunUpSmlR" ):removeRootMotionY(),
+		animL( 1055, 1060, "weakJumpAscendUpSmlL" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		animR( 1055, 1060, "weakJumpAscendUpSmlR" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		animL( 1060, 1060, "weakJumpAscendUpSmlLoopL" ):removeRootMotionY(),
+		animR( 1060, 1060, "weakJumpAscendUpSmlLoopR" ):removeRootMotionY(),
+		animL( 1060, 1063, "weakJumpDescendUpSmlL" ):removeRootMotionY(),
+		animR( 1060, 1063, "weakJumpDescendUpSmlR" ):removeRootMotionY(),
+
+		animL( 353, 375, "weakLeapUpSmlToStopL" ),--:removeRootMotionY(),
+		animR( 353, 375, "weakLeapUpSmlToStopR" ),--:removeRootMotionY(),
+
+
+		 animL( 240, 258, "weakRunToStopL" ):removeRootMotionXZ(),
+		 animR( 240, 258, "weakRunToStopR" ):removeRootMotionXZ(),
+
+		 animL( 668, 672, "weakLeapFromRunSandL" ):removeRootMotionY(),
+		 animR( 668, 672, "weakLeapFromRunSandR" ):removeRootMotionY(),
+		 animL( 672, 681, "weakRunAscendSandL" ):removeRootMotionY(),
+		 animR( 672, 681, "weakRunAscendSandR" ):removeRootMotionY(),
+		 animL( 681, 681, "weakRunAscendSandLoopL" ):removeRootMotionY(),
+		 animR( 681, 681, "weakRunAscendSandLoopR" ):removeRootMotionY(),
+		 animL( 681, 684, "weakRunDescendSandL" ):removeRootMotionY(),
+		 animR( 681, 684, "weakRunDescendSandR" ):removeRootMotionY(),
+		 animL( 684, 684, "weakRunDescendSandLoopL" ):removeRootMotionY(),
+		 animR( 684, 684, "weakRunDescendSandLoopR" ):removeRootMotionY(),
+		 
+		 animL( 686, 694, "weakLeapFromRunL2" ) :removeRootMotionY(),
+		 animR( 686, 694, "weakLeapFromRunR2" ) :removeRootMotionY(),
+		 animL( 694, 701, "weakRunAscendL2" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animR( 694, 701, "weakRunAscendR2" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animL( 701, 701, "weakRunAscendLoopL2" ):removeRootMotionY(),
+		 animR( 701, 701, "weakRunAscendLoopR2" ):removeRootMotionY(),
+		 animL( 701, 704, "weakRunDescendL2" ):removeRootMotionY(),
+		 animR( 701, 704, "weakRunDescendR2" ):removeRootMotionY(),
+		 animL( 704, 704, "weakRunDescendLoopL2" ):removeRootMotionY(),
+		 animR( 704, 704, "weakRunDescendLoopR2" ):removeRootMotionY(),
+		 
+		 animL( 177, 185, "weakLeapFromRunL3" ) :removeRootMotionY(),
+		 animR( 177, 185, "weakLeapFromRunR3" ) :removeRootMotionY(),
+		 animL( 185, 192, "weakRunAscendL3" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animR( 185, 192, "weakRunAscendR3" ):removeRootMotionY():ease( kEaseOut, 2.0 ),
+		 animL( 192, 192, "weakRunAscendLoopL3" ):removeRootMotionY(),
+		 animR( 192, 192, "weakRunAscendLoopR3" ):removeRootMotionY(),
+		 animL( 192, 195, "weakRunDescendL3" ):removeRootMotionY(),
+		 animR( 192, 195, "weakRunDescendR3" ):removeRootMotionY(),
+		 animL( 195, 195, "weakRunDescendLoopL3" ):removeRootMotionY(),
+		 animR( 195, 195, "weakRunDescendLoopR3" ):removeRootMotionY(),
+		 
+		 animL( 103, 108, "weakLeapFirstL" ),-- :removeRootMotionY(),
+		 animR( 103, 108, "weakLeapFirstR" ),-- :removeRootMotionY(),
+		 animL( 108, 119, "weakRunFirstAscendL" ),-- :removeRootMotionY(),
+		 animR( 108, 119, "weakRunFirstAscendR" ),-- :removeRootMotionY(),
+		 animL( 119, 119, "weakRunFirstAscendLoopL"),-- :removeRootMotionY(),
+		 animR( 119, 119, "weakRunFirstAscendLoopR"),-- :removeRootMotionY(),
+		 animL( 119, 125, "weakRunFirstDescendL" ),--:removeRootMotionY(),
+		 animR( 119, 125, "weakRunFirstDescendR" ),-- :removeRootMotionY(),
+		 animL( 125, 125, "weakRunFirstDescendLoopL" ),-- :removeRootMotionY(),
+		 animR( 125, 125, "weakRunFirstDescendLoopR" ),-- :removeRootMotionY(),
+		 
+		 animL( 412, 415, "weakLeapFromRunUpL" ),
+		 animR( 412, 415, "weakLeapFromRunUpR" ),
+		 animL( 415, 427, "weakJumpUpAscendL" ),
+		 animR( 415, 427, "weakJumpUpAscendR" ),
+		 animL( 427, 427, "weakJumpUpAscendLoopL" ),
+		 animR( 427, 427, "weakJumpUpAscendLoopR" ),
+		 animL( 427, 449, "weakJumpUpToStopR" ):removeRootMotionXZ(),
+		 animR( 427, 449, "weakJumpUpToStopL" ):removeRootMotionXZ(),
+		 
+		 animL( 1240, 1244, "leapFromRun45L" ):removeRootMotionY(),
+		 animR( 1240, 1244, "leapFromRun45R" ):removeRootMotionY(),
+		 animL( 1244, 1254, "jumpAscend45L" ):ease( kEaseOut, 2.0 ),
+		 animR( 1244, 1254, "jumpAscend45R" ):ease( kEaseOut, 2.0 ),
+		 animL( 1254, 1254, "jumpAscend45LoopL" ),
+		 animR( 1254, 1254, "jumpAscend45LoopR" ),
+		 animL( 1254, 1257, "jumpDescend45L" ),
+		 animR( 1254, 1257, "jumpDescend45R" ),
+		 animL( 1257, 1257, "jumpDescend45LoopL" ),
+		 animR( 1257, 1257, "jumpDescend45LoopR" ),
+		 animL( 718, 739, "jump45ToStopL" ),
+		 animR( 718, 739, "jump45ToStopR" ),
+		 
+		 animL( 942, 946, "leapFromRun45DL" ),
+		 animR( 942, 946, "leapFromRun45DR" ),
+		 animL( 946, 950, "jumpAscend45DL" ),
+		 animR( 946, 950, "jumpAscend45DR" ),
+		 animL( 950, 950, "jumpAscend45LoopDL" ),
+		 animR( 950, 950, "jumpAscend45LoopDR" ),
+		 animL( 950, 960, "jumpDescend45DL" ),
+		 animR( 950, 960, "jumpDescend45DR" ),
+		 animL( 960, 960, "jumpDescend45LoopDL" ),
+		 animR( 960, 960, "jumpDescend45LoopDR" ),
+		 animL( 1000, 1009, "jump45ToStopDL" ):removeRootMotionY(),
+		 animR( 1000, 1009, "jump45ToStopDR" ):removeRootMotionY(),
+		 
+		 animL( 450, 454, "weakLeapFromRun45L" ),
+		 animR( 450, 454, "weakLeapFromRun45R" ),
+		 animL( 454, 459, "weakJumpAscend45L" ),
+		 animR( 454, 459, "weakJumpAscend45R" ),
+		 animL( 459, 459, "weakJumpAscend45LoopL" ),
+		 animR( 459, 459, "weakJumpAscend45LoopR" ),
+		 animL( 459, 463, "weakJumpDescend45L" ),
+		 animR( 459, 463, "weakJumpDescend45R" ),
+		 animL( 463, 463, "weakJumpDescend45LoopL" ),
+		 animR( 463, 463, "weakJumpDescend45LoopR" ),
+		 animL( 718, 739, "weakJump45ToStopL" ),
+		 animR( 718, 739, "weakJump45ToStopR" ),
+		 
+		 animL( 891, 915, "standToStopL" ),
+		 animR( 891, 915, "standToStopR" ),
+		 animL( 200, 235, "slideToStopFastL" ),
+		 animR( 200, 235, "slideToStopFastR" ),
+		 animL( 240, 264, "slideToStopSlowL" ),
+		 animR( 240, 264, "slideToStopSlowR" ),
+		 animL( 311, 334, "slideToStopSlowVarL" ),
+		 animR( 311, 334, "slideToStopSlowVarR" ),
+		 animL( 265, 310, "weakToStopL" ),
+		 animR( 265, 310, "weakToStopR" ),
+		 animL( 353, 375, "leapUpToStopSlowL" ),
+		 animR( 353, 375, "leapUpToStopSlowR" ),
+		 animL( 1161, 1180, "leapUpToStopStrongL" ),
+		 animR( 1161, 1180, "leapUpToStopStrongR" ),
+		 animL( 380, 383, "leapFromRunDownL" ),
+		 animR( 380, 383, "leapFromRunDownR" ),
+		 animL( 383, 388, "jumpAscendDownL" ):ease( kEaseOut, 2.0 ),
+		 animR( 383, 388, "jumpAscendDownR" ):ease( kEaseOut, 2.0 ),
+		 animL( 388, 388, "jumpAscendDownLoopL" ),
+		 animR( 388, 388, "jumpAscendDownLoopR" ),
+		 animL( 389, 393, "jumpDescendDownL" ),
+		 animR( 389, 393, "jumpDescendDownR" ),
+		 animL( 393, 393, "jumpDescendDownLoopL" ),
+		 animR( 393, 393, "jumpDescendDownLoopR" ),
+		 animL( 393, 413, "leapDownToStopSlowL" ),
+		 animR( 393, 413, "leapDownToStopSlowR" ),
+		 animL( 815, 818, "leapFromRunDownL2" ),
+		 animR( 815, 818, "leapFromRunDownR2" ),
+		 animL( 818, 823, "jumpAscendDownL2" ):ease( kEaseOut, 2.0 ),
+		 animR( 818, 823, "jumpAscendDownR2" ):ease( kEaseOut, 2.0 ),
+		 animL( 823, 823, "jumpAscendDownLoopL2" ),
+		 animR( 823, 823, "jumpAscendDownLoopR2" ),
+		 animL( 823, 828, "jumpDescendDownL2" ),
+		 animR( 823, 828, "jumpDescendDownR2" ),
+		 animL( 828, 828, "jumpDescendDownLoopL2" ),
+		 animR( 828, 828, "jumpDescendDownLoopR2" ),
+
+		animL( 1260, 1263, "leapFromRunOffL" ),
+		animR( 1260, 1263, "leapFromRunOffR" ),
+		animL( 1263, 1268, "jumpAscendOffL" ):ease( kEaseOut, 2.0 ),
+		animR( 1263, 1268, "jumpAscendOffR" ):ease( kEaseOut, 2.0 ),
+		animL( 1268, 1268, "jumpAscendOffLoopL" ),
+		animR( 1268, 1268, "jumpAscendOffLoopR" ),
+		animL( 1269, 1273, "jumpDescendOffL" ),
+		animR( 1269, 1273, "jumpDescendOffR" ),
+		animL( 1273, 1273, "jumpDescendOffLoopL" ),
+		animR( 1273, 1273, "jumpDescendOffLoopR" ),
+		 
+		 anim( 140, 140, "slideLowFL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 140, 140, "slideLowFR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 141, 141, "slideHighFL",  kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 141, 141, "slideHighFR",  kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 142, 142, "slideLowLL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 142, 142, "slideLowLR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 143, 143, "slideHighLL",  kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 143, 143, "slideHighLR",  kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 144, 144, "slideLowRL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 144, 144, "slideLowRR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 145, 145, "slideHighRL",  kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 145, 145, "slideHighRR",  kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 146, 146, "slideLowBL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 146, 146, "slideLowBR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 147, 147, "slideHighBL",  kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 147, 147, "slideHighBR",  kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 
+		 animL( 415, 442, "mantle" ),
+		 animL( 443, 458, "mantleToStop" ),
+		 animL( 474, 518, "mantleToStopStrong" ),
+
+		 animL( 1012, 1016, "leapFromRunMidL1" ):removeRootMotionY(),
+		 animR( 1012, 1016, "leapFromRunMidR1" ):removeRootMotionY(),
+		 animL( 1016, 1026, "jumpAscendMidL1" ):ease( kEaseOut, 2.0 ),
+		 animR( 1016, 1026, "jumpAscendMidR1" ):ease( kEaseOut, 2.0 ),
+		 animL( 1026, 1026, "jumpAscendMidLoopL1" ),
+		 animR( 1026, 1026, "jumpAscendMidLoopR1" ),
+		 animL( 1026, 1030, "jumpDescendMidL1" ),
+		 animR( 1026, 1030, "jumpDescendMidR1" ),
+		 animL( 1030, 1030, "jumpDescendMidLoopL1" ),
+		 animR( 1030, 1030, "jumpDescendMidLoopR1" ),
+
+		 animL( 1032, 1036, "leapFromRunMidL2" ):removeRootMotionY(),
+		 animR( 1032, 1036, "leapFromRunMidR2" ):removeRootMotionY(),
+		 animL( 1036, 1046, "jumpAscendMidL2" ):ease( kEaseOut, 2.0 ),
+		 animR( 1036, 1046, "jumpAscendMidR2" ):ease( kEaseOut, 2.0 ),
+		 animL( 1046, 1046, "jumpAscendMidLoopL2" ),
+		 animR( 1046, 1046, "jumpAscendMidLoopR2" ),
+		 animL( 1046, 1050, "jumpDescendMidL2" ),
+		 animR( 1046, 1050, "jumpDescendMidR2" ),
+		 animL( 1050, 1050, "jumpDescendMidLoopL2" ),
+		 animR( 1050, 1050, "jumpDescendMidLoopR2" ),
+
+		 animL( 522, 526, "leapFromRunL1" ):removeRootMotionY(),
+		 animR( 522, 526, "leapFromRunR1" ):removeRootMotionY(),
+		 animL( 526, 536, "jumpAscendL1" ):ease( kEaseOut, 2.0 ),
+		 animR( 526, 536, "jumpAscendR1" ):ease( kEaseOut, 2.0 ),
+		 animL( 536, 536, "jumpAscendLoopL1" ),
+		 animR( 536, 536, "jumpAscendLoopR1" ),
+		 animL( 536, 540, "jumpDescendL1" ),
+		 animR( 536, 540, "jumpDescendR1" ),
+		 animL( 540, 540, "jumpDescendLoopL1" ),
+		 animR( 540, 540, "jumpDescendLoopR1" ),
+
+		animL( 1282, 1286, "leapFromRunExtraL1" ):removeRootMotionY(),
+		animR( 1282, 1286, "leapFromRunExtraR1" ):removeRootMotionY(),
+		animL( 1286, 1296, "jumpAscendExtraL1" ),
+		animR( 1286, 1296, "jumpAscendExtraR1" ),
+		animL( 1296, 1300, "jumpAscendExtraLoopL1" ),
+		animR( 1296, 1300, "jumpAscendExtraLoopR1" ),
+		animL( 1296, 1300, "jumpDescendExtraL1" ),
+		animR( 1296, 1300, "jumpDescendExtraR1" ),
+		animL( 1290, 1300, "jumpDescendExtraLoopL1" ),
+		animR( 1290, 1300, "jumpDescendExtraLoopR1" ),
+
+		animL( 1205, 1209, "leapFromRunStumbleL" ),
+		animR( 1205, 1209, "leapFromRunStumbleR" ),
+		animL( 1209, 1219, "jumpAscendStumbleL" ):ease( kEaseOut, 2.0 ),
+		animR( 1209, 1219, "jumpAscendStumbleR" ):ease( kEaseOut, 2.0 ),
+		animL( 1219, 1219, "jumpAscendLoopStumbleL" ),
+		animR( 1219, 1219, "jumpAscendLoopStumbleR" ),
+		animL( 1219, 1223, "jumpDescendStumbleL" ),
+		animR( 1219, 1223, "jumpDescendStumbleR" ),
+		animL( 1223, 1223, "jumpDescendLoopStumbleL" ),
+		animR( 1223, 1223, "jumpDescendLoopStumbleR" ),
+		animL( 1225, 1237, "jumpToStumbleL" ),
+		animR( 1225, 1237, "jumpToStumbleR" ),
+
+		 animL( 562, 566, "leapFromRunL2" ):removeRootMotionY(),
+		 animR( 562, 566, "leapFromRunR2" ):removeRootMotionY(),
+		 animL( 566, 576, "jumpAscendL2" ):ease( kEaseOut, 2.0 ),
+		 animR( 566, 576, "jumpAscendR2" ):ease( kEaseOut, 2.0 ),
+		 animL( 576, 576, "jumpAscendLoopL2" ),
+		 animR( 576, 576, "jumpAscendLoopR2" ),
+		 animL( 576, 580, "jumpDescendL2" ),
+		 animR( 576, 580, "jumpDescendR2" ),
+		 animL( 580, 580, "jumpDescendLoopL2" ),
+		 animR( 580, 580, "jumpDescendLoopR2" ),
+		 
+		 animL( 872, 876, "leapFromRunL3" ):removeRootMotionY(),
+		 animR( 872, 876, "leapFromRunR3" ):removeRootMotionY(),
+		 animL( 876, 886, "jumpAscendL3" ):ease( kEaseOut, 2.0 ),
+		 animR( 876, 886, "jumpAscendR3" ):ease( kEaseOut, 2.0 ),
+		 animL( 886, 886, "jumpAscendLoopL3" ),
+		 animR( 886, 886, "jumpAscendLoopR3" ),
+		 animL( 886, 890, "jumpDescendL3" ),
+		 animR( 886, 890, "jumpDescendR3" ),
+		 animL( 890, 890, "jumpDescendLoopL3" ),
+		 animR( 890, 890, "jumpDescendLoopR3" ),
+		 
+		 animL( 542, 546, "leapFromRunSharpLeftL" ):removeRootMotionY(),
+		 animR( 542, 546, "leapFromRunSharpRightR" ):removeRootMotionY(),
+		 animL( 544, 556, "jumpAscendSharpLeftL" ):ease( kEaseOut, 2.0 ),
+		 animR( 544, 556, "jumpAscendSharpRightR" ):ease( kEaseOut, 2.0 ),
+		 animL( 556, 556, "jumpAscendLoopSharpLeftL" ),
+		 animR( 556, 556, "jumpAscendLoopSharpRightR" ),
+		 animL( 556, 560, "jumpDescendSharpLeftL" ),
+		 animR( 556, 560, "jumpDescendSharpRightR" ),
+		 animL( 560, 560, "jumpDescendLoopSharpLeftL" ),
+		 animR( 560, 560, "jumpDescendLoopSharpRightR" ),
+		 
+		 animL( 742, 746, "leapFromRunSharpRightL" ):removeRootMotionY(),
+		 animR( 742, 746, "leapFromRunSharpLeftR" ):removeRootMotionY(),
+		 animL( 744, 756, "jumpAscendSharpRightL" ):ease( kEaseOut, 2.0 ),
+		 animR( 744, 756, "jumpAscendSharpLeftR" ):ease( kEaseOut, 2.0 ),
+		 animL( 756, 756, "jumpAscendLoopSharpRightL" ),
+		 animR( 756, 756, "jumpAscendLoopSharpLeftR" ),
+		 animL( 756, 760, "jumpDescendSharpRightL" ),
+		 animR( 756, 760, "jumpDescendSharpLeftR" ),
+		 animL( 760, 760, "jumpDescendLoopSharpRightL" ),
+		 animR( 760, 760, "jumpDescendLoopSharpLeftR" ),
+
+		 animL( 1122, 1126, "leapFromRunTiltLeftL" ):removeRootMotionY(),
+		 animR( 1122, 1126, "leapFromRunTiltRightR" ):removeRootMotionY(),
+		 animL( 1126, 1136, "jumpAscendTiltLeftL" ):ease( kEaseOut, 2.0 ),
+		 animR( 1126, 1136, "jumpAscendTiltRightR" ):ease( kEaseOut, 2.0 ),
+		 animL( 1136, 1136, "jumpAscendLoopTiltLeftL" ),
+		 animR( 1136, 1136, "jumpAscendLoopTiltRightR" ),
+		 animL( 1136, 1140, "jumpDescendTiltLeftL" ),
+		 animR( 1136, 1140, "jumpDescendTiltRightR" ),
+		 animL( 1140, 1140, "jumpDescendLoopTiltLeftL" ),
+		 animR( 1140, 1140, "jumpDescendLoopTiltRightR" ),
+
+		 animR( 1142, 1146, "leapFromRunTiltRightL" ):removeRootMotionY(),
+		 animL( 1142, 1146, "leapFromRunTiltLeftR" ):removeRootMotionY(),
+		 animR( 1144, 1156, "jumpAscendTiltRightL" ):ease( kEaseOut, 2.0 ),
+		 animL( 1144, 1156, "jumpAscendTiltLeftR" ):ease( kEaseOut, 2.0 ),
+		 animR( 1156, 1156, "jumpAscendLoopTiltRightL" ),
+		 animL( 1156, 1156, "jumpAscendLoopTiltLeftR" ),
+		 animR( 1156, 1160, "jumpDescendTiltRightL" ),
+		 animL( 1156, 1160, "jumpDescendTiltLeftR" ),
+		 animR( 1160, 1160, "jumpDescendLoopTiltRightL" ),
+		 animL( 1160, 1160, "jumpDescendLoopTiltLeftR" ),
+
+		 animL( 762, 766, "leapFromRunSharpRightL2" ):removeRootMotionY(),
+		 animR( 762, 766, "leapFromRunSharpLeftR2" ):removeRootMotionY(),
+		 animL( 764, 776, "jumpAscendSharpRightL2" ):ease( kEaseOut, 2.0 ),
+		 animR( 764, 776, "jumpAscendSharpLeftR2" ):ease( kEaseOut, 2.0 ),
+		 animL( 776, 776, "jumpAscendLoopSharpRightL2" ),
+		 animR( 776, 776, "jumpAscendLoopSharpLeftR2" ),
+		 animL( 776, 780, "jumpDescendSharpRightL2" ),
+		 animR( 776, 780, "jumpDescendSharpLeftR2" ),
+		 animL( 780, 780, "jumpDescendLoopSharpRightL2" ),
+		 animR( 780, 780, "jumpDescendLoopSharpLeftR2" ),
+		 
+		 animL( 581, 589, "leapFromStandFirstBR" ),
+		 animR( 581, 589, "leapFromStandFirstBL" ),
+		 animL( 589, 598, "jumpAscendFirstBR" ),
+		 animR( 589, 598, "jumpAscendFirstBL" ),
+		 animL( 598, 598, "jumpAscendFirstLoopBR" ),
+		 animR( 598, 598, "jumpAscendFirstLoopBL" ),
+		 animL( 598, 603, "jumpDescendFirstBR" ),
+		 animR( 598, 603, "jumpDescendFirstBL" ),
+		 animL( 603, 603, "jumpDescendFirstLoopBR" ),
+		 animR( 603, 603, "jumpDescendFirstLoopBL" ),
+		 
+		 animL( 605, 610, "leapCantReachL" ),
+		 animR( 605, 610, "leapCantReachR" ),
+		 animL( 610, 614, "jumpAscendCantReachL" ),
+		 animR( 610, 614, "jumpAscendCantReachR" ),
+		 animL( 614, 614, "jumpAscendCantReachLoopL" ),
+		 animR( 614, 614, "jumpAscendCantReachLoopR" ),
+		 animL( 614, 617, "jumpDescendCantReachL" ),
+		 animR( 614, 617, "jumpDescendCantReachR" ),
+		 animL( 617, 624, "jumpCantReachToStandL" ),
+		 animR( 617, 624, "jumpCantReachToStandR" ),
+
+--        animL( 1185, 1190, "leapCantReachL2" ),
+--        animR( 1185, 1190, "leapCantReachR2" ),
+--        animL( 1190, 1194, "jumpAscendCantReachL2" ),
+--        animR( 1190, 1194, "jumpAscendCantReachR2" ),
+--        animL( 1194, 1194, "jumpAscendCantReachLoopL2" ),
+--        animR( 1194, 1194, "jumpAscendCantReachLoopR2" ),
+--        animL( 1194, 1197, "jumpDescendCantReachL2" ),
+--       animR( 1194, 1197, "jumpDescendCantReachR2" ),
+--        animL( 1197, 1204, "jumpCantReachToStandL2" ),
+--        animR( 1197, 1204, "jumpCantReachToStandR2" ),
+
+		 animL( 631, 634, "leapAtWallL" ),
+		 animR( 631, 634, "leapAtWallR" ),
+		 animL( 634, 636, "jumpAscendAtWallL" ),
+		 animR( 634, 636, "jumpAscendAtWallR" ),
+		 animL( 636, 636, "jumpAscendAtWallLoopL" ),
+		 animR( 636, 636, "jumpAscendAtWallLoopR" ),
+		 animL( 636, 638, "jumpDescendAtWallL" ),
+		 animR( 636, 638, "jumpDescendAtWallR" ),
+		 animL( 638, 638, "jumpDescendAtWallLoopL" ),
+		 animR( 638, 638, "jumpDescendAtWallLoopR" ),
+		 animL( 638, 643, "jumpAtWallImpactL" ),
+		 animR( 638, 643, "jumpAtWallImpactR" ),
+		 animL( 643, 643, "jumpAtWallImpactLoopL" ),
+		 animR( 643, 643, "jumpAtWallImpactLoopR" ),
+		 animL( 643, 661, "jumpAtWallImpactToStandL" ),
+		 animR( 643, 661, "jumpAtWallImpactToStandR" ),
+		 
+		 animL( 838, 840, "leapFromSlideDeepSandR" ):removeRootMotionY(),
+		 animR( 838, 840, "leapFromSlideDeepSandL" ):removeRootMotionY(),
+		 animL( 840, 850, "jumpAscendDeepSandL" ):ease( kEaseOut, 2.0 ),
+		 animR( 840, 850, "jumpAscendDeepSandR" ):ease( kEaseOut, 2.0 ),
+		 animL( 850, 850, "jumpAscendDeepSandLoopL" ),
+		 animR( 850, 850, "jumpAscendDeepSandLoopR" ),
+		 animL( 850, 854, "jumpDescendDeepSandL" ),
+		 animR( 850, 854, "jumpDescendDeepSandR" ),
+		 animL( 854, 854, "jumpDescendDeepSandLoopL" ),
+		 animR( 854, 854, "jumpDescendDeepSandLoopR" ),
+		 
+		 anim( 855, 855, "sandSurfFR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 855, 855, "sandSurfFL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 856, 856, "sandSurfLowFR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 856, 856, "sandSurfLowFL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 857, 857, "sandSurfBR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 857, 857, "sandSurfBL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 858, 858, "sandSurfLowBR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 858, 858, "sandSurfLowBL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 859, 859, "sandSurfLeanRR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 859, 859, "sandSurfLeanLL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 860, 860, "sandSurfLeanLowRR",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 860, 860, "sandSurfLeanLowLL",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 861, 861, "sandSurfLeanRL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 861, 861, "sandSurfLeanLR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 anim( 862, 861, "sandSurfLeanLowRL",   kStateAnimation, 1.0 ):removeRootMotionY(),
+		 anim( 862, 862, "sandSurfLeanLowLR",   kStateAnimation, 1.0, true ):removeRootMotionY(),
+		 animR( 1301, 1305, "explodeEnterFly" ),
+		 animR( 1305, 1310, "explodeFlyLoop" ),
+		 animR( 1310, 1315, "explodeEnterSpin" ),
+		 animR( 1316, 1320, "explodeSpinLoop" ),
+	} )
+}
+end
+
+----------------------------------------------------------------------------------
+-- Debug
+----------------------------------------------------------------------------------
+function tableToString( table )
+	local str = "{ "
+	for key, val in pairs( table ) do
+		local valStr = ""
+		if type( val ) == "table" then
+			valStr = tableToString( val )
+		else
+			valStr = tostring( val )
+		end
+		str = str..key.." = "..valStr..", "
+	end
+	return str.."}\n"
+end
+
+function printList()
+	for pack, val in pairs(animationList) do
+		print(pack)
+		for anim, val in pairs( val ) do
+			print( " ", anim, tableToString(val))
+		end
+	end
+end
+
+----------------------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------------------
+function newObj( objType, alloc )
+	local metatbl = _G[ objType ]
+	assert( metatbl.new, "Unable to find Meta entry for type "..objType )
+	return metatbl.new( alloc )
+end
+
+function LoadObj( objType, alloc, cons )
+	local bin = newObj( objType, alloc )
+
+	for varName, varValue in pairs( cons ) do
+		-- Ignore our helper functions
+		if type( varValue ) ~= "function" then
+			local varAccessor = bin.__vars[ varName ]
+			if varAccessor == nil then
+				-- Don't set C variables if they don't exist
+			else
+				-- Handle arrays a bit differently
+				if not varAccessor.__len then
+					varAccessor( bin, varValue )
+				else
+					-- Let lua know the array length, then initialize all elements
+					varAccessor.__len( bin, #varValue )
+					for i, elemCons in ipairs( varValue ) do
+						local elem = LoadObj( varAccessor.__ctype, alloc, elemCons )
+						varAccessor[ i-1 ]( bin, elem )
+					end
+				end
+			end
+		end
+	end
+	
+	return bin
+end
+
+function LoadAnimationList( binList, alloc )
+	-- Set the file count first
+	binList.files.__len( binList, #animationList )
+
+	-- Allocate and initialize each AnimationFile. Memory whould be freed on the C side.
+	for i, pack in ipairs( animationList ) do
+		local file = LoadObj( "AnimationFile", alloc, pack )
+		binList.files[ i-1 ]( binList, file )
+	end
+
+	-- Free the animation list
+	animationList = nil
+end
+
+function FindAnimationPack( name )
+	for i, pack in ipairs( animationList ) do
+		if name == pack.name then return pack end
+	end
+	return nil
+end
+
+function zipSegments( anims )
+	local segList = {}
+
+	-- Aggregate segments based on Source file
+	for i, anim in ipairs( anims ) do
+		if segList[ anim.source ] == nil then segList[ anim.source ] = {} end
+		table.insert( segList[ anim.source ], { sourceStart = anim.sourceStart, sourceStop = anim.sourceStop } )
+	end
+
+	-- jonk : maybe can sort here by anim start? Was seeing empty keyframes for out of order anims
+
+
+	-- Merge all overlapping segments within each source file
+	for source, segs in pairs( segList ) do
+	for i, segA in ipairs( segs ) do
+		for j, segB in ipairs( segs ) do
+			if j ~= i and segA.remap == nil and segB.sourceStart >= segA.sourceStart and segB.sourceStart <= segA.sourceStop then
+				segA.sourceStop = math.max( segA.sourceStop, segB.sourceStop )
+				segB.remap = i
+			end
+		end
+	end
+	end
+
+	-- Compute dest frames for each segment
+	local lastStop = 0; -- Frame 0 is reserved for the rest pose
+	for source, segs in pairs( segList ) do
+	for i, seg in ipairs( segs ) do
+		if seg.remap == nil then
+			seg.start = lastStop + 1
+			seg.stop = seg.start + seg.sourceStop - seg.sourceStart
+			lastStop = seg.stop
+		end
+	end
+	end
+
+	-- Generate destination frames
+	for i, anim in ipairs( anims ) do
+		local seg = segList[ anim.source ][ i ];
+		while seg.remap do seg = segList[ anim.source ][ seg.remap ] end
+
+		local offset = anim.sourceStart - seg.sourceStart;
+		anim.start = seg.start + offset
+		anim.stop = anim.start + anim.sourceStop - anim.sourceStart
+		assert( anim.stop <= seg.stop )
+	end
+end
+
+----------------------------------------------------------------------------------
+-- Verify that the list is valid
+----------------------------------------------------------------------------------
+function verify()
+	-- Let's ensure that no one is using invalid keys
+	for i, pack in ipairs( animationList ) do
+	for i, anim in ipairs( pack.metaDatas ) do
+		for key, val in pairs( anim ) do
+			if type( val ) ~= "function" then
+				assert( AnimKeys[ key ] ~= nil, "Invalid key \""..key.."\" in animation \""..anim.name.."\"" )
+			end
+		end
+
+		if anim.sounds ~= nil then
+			for i, sound in ipairs( anim.sounds ) do
+			for key, val in pairs( sound ) do
+				if type( val ) ~= "function" then
+					assert( SoundKeys[ key ] ~= nil, "Invalid key \""..key.."\" in sound "..i..
+						" of animation \""..anim.name.."\"" )
+				end
+			end
+			end
+		end
+	end
+	end
+end
+
+animationList = GetAnimationList();
+verify()

@@ -1,0 +1,11 @@
+{
+ "_说明": "登录时展示的今日消息。motd 里可用 \\n 换行；motd_buttons 的 img 支持 Icon_instagram / Icon_facebook / Icon_twitter / Icon_discord，url 为空会被忽略。",
+ "motd_title": "欢迎来到光·遇的世界",
+ "motd": "\n光之所向，是最美的遇见\n请相信\n天空王国的温暖万物会\n如约而至\n下次，我们\n不见不散",
+ "motd_timestamp_mode": "now",
+ "motd_timestamp": 0,
+ "motd_version": 137694,
+ "motd_season_start": 1791676800,
+ "motd_season_end": 1799971200,
+ "motd_buttons": []
+}
