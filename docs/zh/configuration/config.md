@@ -47,7 +47,7 @@
 | `sessions_file` | `"data/sessions.json"` | 会话表 |
 | `auth_store` | `"data/auth_users.json"` | 老版本账号映射 |
 | `data_dir` | `"data"` | 静态内容与版本数据目录 |
-| `responses_dir` | `"responses"` | corpus / overrides 响应模板目录 |
+| `responses_dir` | `"responses"` | overrides 覆盖响应与 events_trimmed.json 所在目录 |
 | `config_dir` | `"config"` | 配置目录 |
 | `versions_file` | `"config/versions.json"` | 多版本注册表（未显式配置时跟随 `config_dir`） |
 | `xy_secret_file` | `"config/xy_auth_secret.txt"` | 可选的 XiaoYao 启动器授权签名密钥；文件不存在时相关授权接口会报未配置 |

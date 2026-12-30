@@ -22,7 +22,7 @@
 - 可选 XiaoYao 启动器登录：`/xy/auth/start|approve|poll`（需 `config/xy_auth_secret.txt`）
 - 可选地图命令桥：`/xy/map/poll`、`/xy/map/ack`
 - 最小 vendorsdk 兼容：`/internal/vendorsdk/v3/verify|manifest|challenge|blob|module-report|push`
-- 其余未知路径按 `responses/corpus` 兜底，最后返回 `{"result":"ok"}`（`/health` 也走这里）
+- 其余未知路径返回 `{"result":"ok"}`（`/health` 也走这里）
 
 ## 范围说明
 

@@ -47,7 +47,7 @@ Service, path and runtime settings live in `config/config.json`. Omitted keys us
 | `sessions_file` | `"data/sessions.json"` | Session table |
 | `auth_store` | `"data/auth_users.json"` | Legacy account mapping |
 | `data_dir` | `"data"` | Static content and per-version data directory |
-| `responses_dir` | `"responses"` | corpus / overrides templates |
+| `responses_dir` | `"responses"` | overrides and events_trimmed.json directory |
 | `config_dir` | `"config"` | Config directory |
 | `versions_file` | `"config/versions.json"` | Multi-version registry (follows `config_dir` unless set) |
 | `xy_secret_file` | `"config/xy_auth_secret.txt"` | Optional secret for XiaoYao launcher `/xy/auth/*` |

@@ -9,6 +9,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `motd.json` | 登录时弹出的「今日消息」：标题、正文、时间戳模式、按钮 |
+| `vars_base.json` | `/account/get_vars` 接口的基础变量配置 |
 | `mail.json` | 邮件模板：`links`、`starter_mail`（新号首次登录邮件与 `!help` 内容） |
 | `starter.json` | 白板与聊天命令：`enabled`、`magic_alias`（`!magic 蜡烛` 之类别名）、`legacy_users`（不启用白板的旧账号列表） |
 | `update.json` | 热更清单：`secret`、`manifest`（默认空清单） |
@@ -35,11 +36,10 @@
 
 | 目录/文件 | 作用 |
 | --- | --- |
-| `responses/corpus/` | 通用接口静态响应模板；请求路径按 `/` → `__` 映射到文件名（例如 `/account/get_motd` → `account__get_motd.json`） |
 | `responses/overrides/` | 按路径覆盖响应；同样用 `__` 代替 `/`，优先级最高 |
 | `responses/events_trimmed.json` | 活动调度基础表，服务启动时与 `activities.json` 合成最终事件列表 |
 
-大多数 `/account/*` 接口由 Rust 处理器实时生成；corpus 只用于没有专门处理器的路径。改模板前建议先备份。
+所有 `account/*`、状态与更新接口由 Rust 处理器按账号状态和请求内容动态生成；`overrides/` 仅用于按需覆盖个别路径，改文件前建议先备份。
 
 ## 热更新与签名（可选）
 

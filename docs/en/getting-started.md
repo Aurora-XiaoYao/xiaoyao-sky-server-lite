@@ -31,7 +31,6 @@ xy-sky-public/
 │   ├── update.json
 │   └── *.json
 ├── responses/
-│   ├── corpus/
 │   ├── overrides/
 │   └── events_trimmed.json
 ├── docs/
