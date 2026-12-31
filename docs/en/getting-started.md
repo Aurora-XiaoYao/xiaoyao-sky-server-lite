@@ -26,8 +26,6 @@ xy-sky-public/
 ├── data/
 │   ├── <version>/          # 0.2.5 / 0.8.3 ~ 0.16.0 definition tables
 │   ├── motd.json
-│   ├── mail.json
-│   ├── starter.json
 │   ├── update.json
 │   └── *.json
 ├── responses/
@@ -94,7 +92,7 @@ The public lite build only listens on the HTTP/WebSocket port configured in `con
 
 - Change port: `port` in `config/config.json`, or `--port 6000`.
 - Change multiplayer address: `game_uri` in `config/config.json`, or per-version `game_uri` in `config/versions.json`.
-- Change MOTD/mail/shops/quests: edit the JSON under `data/`; changes are picked up by mtime.
+- Change MOTD/shops/quests: edit the JSON under `data/`; changes are picked up by mtime.
 - Bind loopback only: `"host": "127.0.0.1"` behind Nginx / Caddy.
 
 See [Configuration](configuration/README.md) and [Public deployment](deployment.md).

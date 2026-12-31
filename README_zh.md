@@ -21,14 +21,14 @@
 
 ## 这是什么
 
-XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.2.5 / 0.8.3 ~ 0.16.0** 多版本客户端（按 User-Agent 自动匹配版本档案）。账号、登录、会话、好友、聊天、商店、任务、活动、UGC、留影/留言、白板命令都在一个进程里完成，客户端通过 HTTP 和 WebSocket 连接。
+XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.2.5 / 0.8.3 ~ 0.16.0** 多版本客户端（按 User-Agent 自动匹配版本档案）。账号、登录、会话、好友、聊天、商店、任务、活动、UGC、留影/留言都在一个进程里完成，客户端通过 HTTP 和 WebSocket 连接。
 
 当前公开精简版只包含 **TCP/HTTP（含 WebSocket）游戏接口**：
 
 - 一个可执行文件，默认监听 `0.0.0.0:5557`。
 - 账号创建/登录、`/account/*` 游戏接口、玩家 WebSocket `/account/ws`。
 - 多版本资源与静态内容：`config/versions.json` + `data/<版本>/`。
-- 内容热加载：商店、任务、活动、公告、邮件、白板命令直接改 `data/` 下的 JSON，无需重新编译。
+- 内容热加载：商店、任务、活动、公告等直接改 `data/` 下的 JSON，无需重新编译。
 - 可选的最小 vendorsdk 兼容响应（`/internal/vendorsdk/v3/*`）。
 - 可选的热更清单与 `sig_cert` 签名（`/client/update/latest`、`/client/seed`）。
 

@@ -20,7 +20,6 @@ Unmatched UAs use `default_version` (`0.9.7`). Each profile has its own definiti
 - Player WebSocket: `/account/ws`
 - Client update: `/client/update/latest`, `/client/seed`, `/client/update/file/<name>`
 - Optional XiaoYao launcher login: `/xy/auth/start|approve|poll` (requires `config/xy_auth_secret.txt`)
-- Optional map command bridge: `/xy/map/poll`, `/xy/map/ack`
 - Minimal vendorsdk compatibility: `/internal/vendorsdk/v3/verify|manifest|challenge|blob|module-report|push`
 - Other unknown paths return `{"result":"ok"}` (`/health` uses this fallback)
 

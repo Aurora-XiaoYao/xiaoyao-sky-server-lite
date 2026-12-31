@@ -26,8 +26,6 @@ xy-sky-public/
 ├── data/
 │   ├── <版本>/             # 0.2.5 / 0.8.3 ~ 0.16.0 的版本判据表
 │   ├── motd.json
-│   ├── mail.json
-│   ├── starter.json
 │   ├── update.json
 │   └── *.json
 ├── responses/
@@ -94,7 +92,7 @@ curl http://localhost:5557/
 
 - 改端口：`config/config.json` 的 `port`，或用 `--port 6000`。
 - 改联机地址：`config/config.json` 的 `game_uri`，或 `config/versions.json` 里每个版本的 `game_uri`。
-- 改公告/邮件/商店/任务：直接改 `data/` 下对应 JSON，保存即生效（按文件 mtime 缓存）。
+- 改公告/商店/任务：直接改 `data/` 下对应 JSON，保存即生效（按文件 mtime 缓存）。
 - 只监听本机：`"host": "127.0.0.1"`，前面挂 Nginx / Caddy。
 
 字段细节见 [配置](configuration/README.md)，公网部署见 [公网部署](deployment.md)。

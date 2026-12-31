@@ -10,8 +10,6 @@ Everything under `data/`, plus `config/activities.json`, `config/season_maps.jso
 | --- | --- |
 | `motd.json` | Login message: title, body, timestamp mode, buttons |
 | `vars_base.json` | Base variables for `/account/get_vars` |
-| `mail.json` | Mail templates: `links`, `starter_mail` |
-| `starter.json` | Whiteboard/chat commands: `enabled`, `magic_alias`, `legacy_users` |
 | `update.json` | Hot-update manifest template (`secret`, `manifest`) |
 | `lootbox.json` | Lootbox reward settings |
 | `shops.json` / `spirit_shops.json` / `generic_shops.json` | Shop and spirit shop data |
@@ -78,20 +76,6 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out data/update_si
 ```
 
 `build_update_manifest` signs `version\nsha256` with RSA-SHA256 and returns `sig_cert`; when the key file is missing `sig_cert` is omitted. **Never use a production key or commit a private key to Git.** The public key embedded in your client must match this private key.
-
-## Whiteboard and chat commands
-
-With `starter.json` enabled, new accounts can type `!` commands in chat:
-
-- `!all` unlock everything
-- `!money [n]` set currency (default 9999)
-- `!magic [name] [n]` set consumables
-- `!wing` light all wings
-- `!map` unlock all map progress
-- `!help` resend the command list mail
-- `!clear [money|magic|wing|map|items|all]` reset
-
-The help text comes from `mail.json` → `starter_mail`; aliases and limits are in `starter.json`. Set `enabled` to `false` to disable the feature.
 
 ## Tips
 

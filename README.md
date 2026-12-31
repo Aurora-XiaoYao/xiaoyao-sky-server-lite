@@ -21,14 +21,14 @@
 
 ## What it is
 
-XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.16.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings, message boats and starter chat commands all live in one process. The client talks to it over HTTP and WebSocket.
+XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.16.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings and message boats all live in one process. The client talks to it over HTTP and WebSocket.
 
 The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
 
 - One executable, listening on `0.0.0.0:5557` by default.
 - Account create/login, `/account/*` game endpoints, player WebSocket at `/account/ws`.
 - Multi-version static content via `config/versions.json` + `data/<version>/`.
-- Hot-reloadable content under `data/` (shops, quests, events, MOTD, mail, starter commands).
+- Hot-reloadable content under `data/` (shops, quests, events, MOTD, etc.).
 - Optional minimal vendorsdk compatibility (`/internal/vendorsdk/v3/*`).
 - Optional update manifest and `sig_cert` signing (`/client/update/latest`, `/client/seed`).
 

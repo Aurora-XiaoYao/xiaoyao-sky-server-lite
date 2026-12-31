@@ -13,7 +13,7 @@
 
 ## 修改后如何生效
 
-- `data/` 下的静态内容（商店、任务、公告、邮件、活动、Buff 等）按文件 mtime 热加载，保存后下一次请求即生效。
+- `data/` 下的静态内容（商店、任务、公告、活动、Buff 等）按文件 mtime 热加载，保存后下一次请求即生效。
 - `config/config.json`、`config/versions.json` 在启动时读取；`versions.json` 支持热加载（按 mtime 检查）。
 - `host`、`port`、路径等启动参数修改后需要重启服务。
 

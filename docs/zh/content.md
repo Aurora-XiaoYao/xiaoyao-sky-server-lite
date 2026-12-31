@@ -10,8 +10,6 @@
 | --- | --- |
 | `motd.json` | 登录时弹出的「今日消息」：标题、正文、时间戳模式、按钮 |
 | `vars_base.json` | `/account/get_vars` 接口的基础变量配置 |
-| `mail.json` | 邮件模板：`links`、`starter_mail`（新号首次登录邮件与 `!help` 内容） |
-| `starter.json` | 白板与聊天命令：`enabled`、`magic_alias`（`!magic 蜡烛` 之类别名）、`legacy_users`（不启用白板的旧账号列表） |
 | `update.json` | 热更清单：`secret`、`manifest`（默认空清单） |
 | `lootbox.json` | 随机盒开盒奖励配置 |
 | `shops.json` / `spirit_shops.json` / `generic_shops.json` | 商店与先祖商店数据 |
@@ -78,20 +76,6 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out data/update_si
 ```
 
 `build_update_manifest` 会用该私钥对 `version\nsha256` 做 RSA-SHA256 签名并返回 `sig_cert`；私钥文件不存在时省略 `sig_cert`。**不要使用生产私钥，也不要把私钥提交进 Git。** 客户端内置的公钥必须与这把私钥匹配。
-
-## 白板与聊天命令
-
-`starter.json` 的 `enabled` 为 true 时，新账号进入游戏后可以在聊天框输入 `!` 开头的命令：
-
-- `!all` 解锁全部物品
-- `!money [数量]` 设置货币（默认 9999）
-- `!magic [名称] [数量]` 设置魔法/消耗品
-- `!wing` 点亮全部光翼
-- `!map` 解锁全部地图进度
-- `!help` 再推一遍命令表邮件
-- `!clear [money|magic|wing|map|items|all]` 清空
-
-命令表文案来自 `mail.json` 的 `starter_mail`，数量上限与别名见 `starter.json`。不需要这个功能时把 `starter.json` 的 `enabled` 改成 `false`。
 
 ## 修改建议
 

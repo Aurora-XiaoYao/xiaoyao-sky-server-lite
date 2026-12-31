@@ -20,7 +20,6 @@
 - 玩家 WebSocket：`/account/ws`
 - 客户端更新：`/client/update/latest`、`/client/seed`、`/client/update/file/<name>`
 - 可选 XiaoYao 启动器登录：`/xy/auth/start|approve|poll`（需 `config/xy_auth_secret.txt`）
-- 可选地图命令桥：`/xy/map/poll`、`/xy/map/ack`
 - 最小 vendorsdk 兼容：`/internal/vendorsdk/v3/verify|manifest|challenge|blob|module-report|push`
 - 其余未知路径返回 `{"result":"ok"}`（`/health` 也走这里）
 
