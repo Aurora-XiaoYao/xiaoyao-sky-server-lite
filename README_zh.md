@@ -21,7 +21,7 @@
 
 ## 这是什么
 
-XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.2.5 / 0.8.3 ~ 0.16.0** 多版本客户端（按 User-Agent 自动匹配版本档案）。账号、登录、会话、好友、聊天、商店、任务、活动、UGC、留影/留言都在一个进程里完成，客户端通过 HTTP 和 WebSocket 连接。
+XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.2.5 / 0.8.3 ~ 0.28.0** 多版本客户端（按 User-Agent 自动匹配版本档案）。账号、登录、会话、好友、聊天、商店、任务、活动、UGC、留影/留言都在一个进程里完成，客户端通过 HTTP 和 WebSocket 连接。
 
 当前公开精简版只包含 **TCP/HTTP（含 WebSocket）游戏接口**：
 
@@ -30,7 +30,7 @@ XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.
 - 多版本资源与静态内容：`config/versions.json` + `data/<版本>/`。
 - 内容热加载：商店、任务、活动、公告等直接改 `data/` 下的 JSON，无需重新编译。
 - 可选的最小 vendorsdk 兼容响应（`/internal/vendorsdk/v3/*`）。
-- 可选的热更清单与 `sig_cert` 签名（`/client/update/latest`、`/client/seed`）。
+- 可选的热更能力：经典模块清单与 `sig_cert` 签名（`/client/update/latest`、`/client/seed`）、官方 `resource.manifest` 通道（`/manifest`、`/live/resources/<sha1>`）、扩展代热更通道（`/client/hotgen/latest`、`/client/hotgen/file/<gen>/<rel>`）。
 
 
 > 这是独立社区项目，和 thatgamecompany、网易没有任何隶属或官方合作关系。客户端资源、部署方式和用途请自行确认是否符合当地法律与相关条款。
@@ -109,7 +109,7 @@ English docs: [docs/en/getting-started.md](docs/en/getting-started.md)
 
 ## 当前状态
 
-公开精简版提供 TCP/HTTP（含 WebSocket）游戏接口，可完成登录、进图、聊天、命令、商店/任务等流程；其他组件不在本包内。
+公开精简版提供 TCP/HTTP（含 WebSocket）游戏接口，可完成登录、进图、聊天、商店/任务等流程；其他组件不在本包内。
 
 ## 社区
 

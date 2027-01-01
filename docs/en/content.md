@@ -10,7 +10,8 @@ Everything under `data/`, plus `config/activities.json`, `config/season_maps.jso
 | --- | --- |
 | `motd.json` | Login message: title, body, timestamp mode, buttons |
 | `vars_base.json` | Base variables for `/account/get_vars` |
-| `update.json` | Hot-update manifest template (`secret`, `manifest`) |
+| `update.json` | Legacy module hot-update manifest (`secret`, `manifest`) |
+| `hotupdate.json` | `resource.manifest` channel config (`enabled`, `cdn_host`, `prefix`), off by default |
 | `lootbox.json` | Lootbox reward settings |
 | `shops.json` / `spirit_shops.json` / `generic_shops.json` | Shop and spirit shop data |
 | `quest.json` / `daily_quests.json` | Quest definitions |
@@ -21,7 +22,9 @@ Everything under `data/`, plus `config/activities.json`, `config/season_maps.jso
 | `client_*.json` / `client_anims.dat` | Client resource definitions |
 | `map.json` / `radiance_spawn.json` / `checkpoint_defs.json` | Maps, wing spawns, checkpoints |
 | `relationship_abilities.json` / `feeds.json` / `geonotes.json` / `recordings.json` | Relationships, social feed, geonotes, recordings |
-| `update_files/` | Hot-update files (create when needed) |
+| `update_files/` | Legacy module hot-update files (create when needed) |
+| `hotupdate/` | `resource.manifest` manifests and resources (create when needed) |
+| `hotgen/` | Extended generation hot-update files (create when needed) |
 
 `data/<version>/` holds per-version tables (`client_collectibles.json`, `client_outfits.json`, `client_constellations.json`, `client_icons.json`, `client_images.json`, `client_anims.dat`, `constellation_shop_unlocks.json`, `client_daily_quests.json`, `client_iap_products.json`, etc.). `versions.json` selects the directory via `data_dir`; missing files fall back to the top-level `data/`.
 
@@ -82,3 +85,41 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out data/update_si
 - Back up JSON files before editing.
 - Keep files UTF-8 without BOM; JSON has no comments.
 - If a change to shops/quests does not show up, check whether `data/<version>/` has a same-named override.
+
+
+## resource.manifest hot-update channel (optional)
+
+For clients that use the official `resource.manifest` mechanism (mainly 0.26–0.28). Disabled by default and does not affect normal startup.
+
+1. Create `data/hotupdate/resources/` and place each resource under its SHA-1 filename (40 lowercase hex chars).
+2. Put the full `resource.manifest` for a version at `data/hotupdate/<version>.manifest` (e.g. `data/hotupdate/0.28.0.manifest`); `default.manifest` works as a fallback. Ship the complete manifest, not a trimmed subset.
+3. Edit `data/hotupdate.json`:
+
+```json
+{
+  "enabled": true,
+  "cdn_host": "cdn.example.com",
+  "prefix": ""
+}
+```
+
+When enabled, `/service/auth/api/v1/token` rewrites `host` / `prefix` to these values; subsequent `/manifest`, `/live/manifest` and `/live/resources/<sha1>` requests are served locally, with 404 JSON for missing entries. When disabled (`enabled: false` or empty `cdn_host`) the original token response and default fallback behavior remain unchanged.
+
+## Extended generation hot-update channel (optional)
+
+Static file serving for custom clients with an extended hot-update loader:
+
+- `GET /client/hotgen/latest?ver=<version>`: looks up `data/hotgen/<version>/latest.json` by query `ver` → UA profile → `default` and returns the JSON unchanged (the client verifies the signed envelope); returns 404 JSON `{"error":"hotgen_not_found"}` when absent.
+- `GET /client/hotgen/file/<gen>/<rel>?ver=<version>`: returns bytes of `data/hotgen/<version>/files/<gen>/<rel>`; `gen` must be numeric and `rel` rejects `..`, backslashes and absolute paths; missing files return 404 JSON.
+
+Example layout:
+
+```text
+data/hotgen/0.28.0/
+├── latest.json          # signed manifest envelope checked by the client
+└── files/1/
+    ├── hotplugin.dex
+    └── libhotfix.so
+```
+
+The server holds no signing key and does not validate manifest contents; sign offline according to your client format before placing files under `data/hotgen/`. The directory is absent by default, so clients get 404 and skip updating.

@@ -10,7 +10,7 @@
 
 ```json
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "exe_sha256": "<exe 文件的 SHA-256>",
   "sig": "<base64 RSA-SHA256 签名>"
 }
@@ -31,7 +31,7 @@
 ```json
 {
   "product": "xy-sky-lite",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "platform": "windows-x64",
   "exe_sha256": "<当前 exe 的 SHA-256>",
   "nonce": "<32 位随机十六进制>"

@@ -1,0 +1,6 @@
+{
+ "enabled": false,
+ "cdn_host": "",
+ "prefix": "",
+ "_说明": "resource.manifest 热更通道开关：enabled=true 且填 cdn_host 后，/service/auth/api/v1/token 的 host/prefix 会被改写为这里配置；清单放 data/hotupdate/<版本>.manifest，资源放 data/hotupdate/resources/<sha1>。"
+}

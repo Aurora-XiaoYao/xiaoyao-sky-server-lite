@@ -24,7 +24,7 @@ xy-sky-public/
 │   ├── activities.json
 │   └── season_maps.json
 ├── data/
-│   ├── <version>/          # 0.2.5 / 0.8.3 ~ 0.16.0 definition tables
+│   ├── <version>/          # 0.2.5 / 0.8.3 ~ 0.28.0 definition tables
 │   ├── motd.json
 │   ├── update.json
 │   └── *.json

@@ -21,7 +21,7 @@
 
 ## What it is
 
-XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.16.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings and message boats all live in one process. The client talks to it over HTTP and WebSocket.
+XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.28.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings and message boats all live in one process. The client talks to it over HTTP and WebSocket.
 
 The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
 
@@ -30,7 +30,7 @@ The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
 - Multi-version static content via `config/versions.json` + `data/<version>/`.
 - Hot-reloadable content under `data/` (shops, quests, events, MOTD, etc.).
 - Optional minimal vendorsdk compatibility (`/internal/vendorsdk/v3/*`).
-- Optional update manifest and `sig_cert` signing (`/client/update/latest`, `/client/seed`).
+- Optional update channels: legacy module manifest with `sig_cert` signing (`/client/update/latest`, `/client/seed`), official `resource.manifest` channel (`/manifest`, `/live/resources/<sha1>`), and extended generation channel (`/client/hotgen/latest`, `/client/hotgen/file/<gen>/<rel>`).
 
 
 > This is an independent community project, not affiliated with or endorsed by thatgamecompany or NetEase. Check that your client resources, deployment and usage are allowed in your situation.
@@ -109,7 +109,7 @@ Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir`
 
 ## Status
 
-The public lite build provides TCP/HTTP (with WebSocket) game endpoints for login, entering realms, chat, commands, shops and quests. Other components are not part of this package.
+The public lite build provides TCP/HTTP (with WebSocket) game endpoints for login, entering realms, chat, shops and quests. Other components are not part of this package.
 
 ## Community
 

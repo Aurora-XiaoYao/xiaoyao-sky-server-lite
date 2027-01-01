@@ -1,0 +1,448 @@
+{
+ "source": "0.25.0(257483).apkm merged",
+ "name_key_count": 294,
+ "count": 121,
+ "products": [
+  "SPASSR",
+  "SPASSP3",
+  "SPASSG",
+  "SCDL5",
+  "SNC32",
+  "SNC29",
+  "SNC30",
+  "SNC68",
+  "SNC65",
+  "SNC67",
+  "SNC66",
+  "SNC88",
+  "SNC63",
+  "SNC69",
+  "SNC64",
+  "SNC107",
+  "SNC108",
+  "SNC36",
+  "SNC37",
+  "SNC38",
+  "SNC39",
+  "SNC61",
+  "SNC62",
+  "SNC97",
+  "SNC98",
+  "SNC96",
+  "SNC14",
+  "SNC15",
+  "SNC06",
+  "SNC05",
+  "SNC86",
+  "SNC57",
+  "SNC56",
+  "SNC51",
+  "SNC101",
+  "SNC102",
+  "SNC73",
+  "SNC76",
+  "SNC40",
+  "SNC41",
+  "SNC42",
+  "SNC17",
+  "SNC18",
+  "SNC03",
+  "SNC103",
+  "SNC104",
+  "SNC105",
+  "SNC19",
+  "SNC21",
+  "SNC20",
+  "SNC43",
+  "SNC44",
+  "SNC74",
+  "SNC75",
+  "SNC106",
+  "SNC22",
+  "SNC08",
+  "SNC45",
+  "SNC77",
+  "SNC79",
+  "SNC109",
+  "SNC23",
+  "SNC46",
+  "SNC80",
+  "SNC81",
+  "SNC110",
+  "SNC111",
+  "SNC82",
+  "SNC83",
+  "SNC47",
+  "SNC48",
+  "SNC24",
+  "SNC25",
+  "SNC09",
+  "SNC27",
+  "SNC28",
+  "SNC49",
+  "SNC55",
+  "SNC58",
+  "SNC84",
+  "SNC85",
+  "SNC87",
+  "SNC89",
+  "SNC90",
+  "SNC59",
+  "SNC60",
+  "SNC34",
+  "SNC33",
+  "SNC13",
+  "SNC35",
+  "SNC95",
+  "SNC91",
+  "SNC92",
+  "SNC93",
+  "SNC26",
+  "SNC70",
+  "SNC71",
+  "SNC99",
+  "SNC100",
+  "SNC00",
+  "CDL5",
+  "CDL10",
+  "SNC10",
+  "CDL20",
+  "SNC01",
+  "SNC54",
+  "CDL50",
+  "SNC112",
+  "SNC113",
+  "SNC114",
+  "SNC115",
+  "FTCDL1",
+  "FTCDL2",
+  "FTCDL3",
+  "FTCDL5",
+  "FTCDL6",
+  "FTCDL10",
+  "FTCDL20",
+  "FTCDL30",
+  "FTCDL50",
+  "FTCDL100"
+ ],
+ "skipped": [
+  {
+   "id": "SNC130",
+   "name_key": "commerce_item_name_moomin_ninnycape",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC131",
+   "name_key": "commerce_item_name_moomin_trollset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC132",
+   "name_key": "commerce_item_name_moomin_snufkinset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC133",
+   "name_key": "commerce_item_name_moomin_snufkinhat",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC134",
+   "name_key": "commerce_item_name_moomin_hattineck",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC153",
+   "name_key": "commerce_item_name_ember_memoryhat",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC154",
+   "name_key": "commerce_item_name_ember_darknesscape",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC155",
+   "name_key": "commerce_item_name_ember_manateehat",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC156",
+   "name_key": "commerce_item_name_ember_manateeplush",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC157",
+   "name_key": "commerce_item_name_ember_manateeset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC158",
+   "name_key": "commerce_item_name_ember_krillset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC159",
+   "name_key": "commerce_item_name_ember_projector",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC175",
+   "name_key": "commerce_item_name_twinribbon_pink",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC176",
+   "name_key": "commerce_item_name_twinribbon_red",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC177",
+   "name_key": "commerce_item_name_twinribbon_tele",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC12",
+   "name_key": "commerce_item_name_kizuna_pack_pink",
+   "key_ok": false,
+   "unlock_ok": true
+  },
+  {
+   "id": "SNC170",
+   "name_key": "commerce_item_name_mischief_cattail",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC171",
+   "name_key": "commerce_item_name_mischief_featherhat",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC128",
+   "name_key": "commerce_item_name_mischief_broomprop",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC129",
+   "name_key": "commerce_item_name_mischief_ravencape",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC136",
+   "name_key": "commerce_item_name_musicshop_banduniform",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC135",
+   "name_key": "commerce_item_name_musicshop_pianoupright",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC172",
+   "name_key": "commerce_item_name_feast_scarfcape",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC173",
+   "name_key": "commerce_item_name_feast_warmerset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC174",
+   "name_key": "commerce_item_name_feast_snowkidhat",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC138",
+   "name_key": "commerce_item_name_feast_wonderland_crabbithole",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC137",
+   "name_key": "commerce_item_name_feast_wonderland_pinafore",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC139",
+   "name_key": "commerce_item_name_fortune_snakecapehair",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC140",
+   "name_key": "commerce_item_name_fortune_fanprop",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC141",
+   "name_key": "commerce_item_name_love_meteorpigtails",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC142",
+   "name_key": "commerce_item_name_love_crystalhearts",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC143",
+   "name_key": "commerce_item_name_treasure_eyepatchpants",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC144",
+   "name_key": "commerce_item_name_bloom_rosewing",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC145",
+   "name_key": "commerce_item_name_nature_maskwaves",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC146",
+   "name_key": "commerce_item_name_nature_seafoamset",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC147",
+   "name_key": "commerce_item_name_rainbow_facepaint",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC148",
+   "name_key": "commerce_item_name_rainbow_shawl",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC116",
+   "name_key": "commerce_item_name_rainbow_darkloafers",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC117",
+   "name_key": "commerce_item_name_rainbow_bubblemachine",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC152",
+   "name_key": "commerce_item_name_anniversary_gownshoes",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC151",
+   "name_key": "commerce_item_name_anniversary_tuxwing",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC150",
+   "name_key": "commerce_item_name_tgcwireframe_evergreen",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC149",
+   "name_key": "commerce_item_name_anniversary_cinema",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC118",
+   "name_key": "commerce_item_name_oreoheadband",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC120",
+   "name_key": "commerce_item_name_competition_greekrobe",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC121",
+   "name_key": "commerce_item_name_competition_laurel",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC161",
+   "name_key": "commerce_item_name_sunlight_jellypack",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC127",
+   "name_key": "commerce_item_name_sunlight_linencover",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC126",
+   "name_key": "commerce_item_name_sunlight_sunnyearring",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC162",
+   "name_key": "commerce_item_name_moonlight_cape",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC124",
+   "name_key": "commerce_item_name_moonlight_dress",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC123",
+   "name_key": "commerce_item_name_moonlight_earring",
+   "key_ok": false,
+   "unlock_ok": false
+  },
+  {
+   "id": "SNC125",
+   "name_key": "commerce_item_name_style_crystalsuit",
+   "key_ok": false,
+   "unlock_ok": false
+  }
+ ]
+}

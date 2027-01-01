@@ -121,6 +121,6 @@ xy-sky-server.exe --port 6000 --host 127.0.0.1 --no-request-log
 | `game_uri` | Per-version multiplayer address; falls back to `config.json` |
 | `ugc_events` | Feature flags such as `SocialMessageBoats` |
 
-Bundled profiles: `0.2.5` (also matches iOS 0.3.x UA), `0.8.3`, `0.9.1`, `0.9.7`, `0.10.0`, `0.10.2`, `0.11.0`, `0.11.1`, `0.11.4`, `0.12.1`, `0.12.2`, `0.12.3`, `0.13.3`, `0.13.4`, `0.14.5`, `0.15.1`, `0.15.5`, `0.16.0`. The default is `0.9.7`.
+Bundled profiles: `0.2.5` (also matches iOS 0.3.x UA), `0.8.3`, `0.9.1`, `0.9.7`, `0.10.0`, `0.10.2`, `0.11.0`, `0.11.1`, `0.11.4`, `0.12.1`, `0.12.2`, `0.12.3`, `0.13.3`, `0.13.4`, `0.14.5`, `0.15.1`, `0.15.5`, `0.16.0`, `0.17.1`, `0.18.0`, `0.19.0`, `0.20.0`, `0.21.0`, `0.22.0`, `0.23.0`, `0.24.0`, `0.25.0`, `0.26.0`, `0.27.0`, `0.28.0`. The default is `0.9.7`.
 
 Saving `versions.json` triggers a hot reload on the next matching request.

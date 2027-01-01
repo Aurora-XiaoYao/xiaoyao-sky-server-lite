@@ -1,5 +1,5 @@
 {
- "comment": "Sky-Full 多版本注册表：按客户端 UA 匹配，每个版本各自使用对应的资源与数据目录。改完保存即可热加载。",
+ "comment": "Sky-Full 多版本注册表：按客户端 UA 匹配，覆盖 0.2.5 / 0.8.3 ~ 0.28.0；每个版本各自使用对应的资源与数据目录。改完保存即可热加载。",
  "comment_iap_max_items": "iap_max_items = 客户端 AccountIAPList 固定数组上限，来自 libBootloader.so AccountIAPList::OnSync 的 cmp 立即数；超过会写爆数组（0.9.7 SIGSEGV / 0.12.2 ASSERT Commerce.cpp:249）。0.15.5 未取到符号，保守取 46；0.16.0 已验证 64 件稳定。",
  "default_version": "0.9.7",
  "versions": [
@@ -273,6 +273,186 @@
    },
    "notes": "iOS 0.3.0 Light Awaits (decrypted) smoke test; same early-beta branches as 0.3.7.",
    "ugc_events": []
+  },
+  {
+   "id": "0.17.1",
+   "build": 188605,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.17\\.1\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.17.1",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.18.0",
+   "build": 194411,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.18\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.18.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.19.0",
+   "build": 202986,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.19\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.19.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.20.0",
+   "build": 209628,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.20\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.20.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.21.0",
+   "build": 215710,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.21\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.21.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.22.0",
+   "build": 224940,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.22\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.22.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.23.0",
+   "build": 232737,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.23\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.23.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.24.0",
+   "build": 241911,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.24\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.24.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.25.0",
+   "build": 257483,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.25\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.25.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.26.0",
+   "build": 272243,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.26\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.26.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.27.0",
+   "build": 294170,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.27\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.27.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
+  },
+  {
+   "id": "0.28.0",
+   "build": 308028,
+   "enabled": true,
+   "ua_regex": "Sky[^/]*/0\\.28\\.0\\.(\\d+)",
+   "resource_list": "default",
+   "data_dir": "0.28.0",
+   "iap_max_items": 64,
+   "current_season": 5,
+   "game_uri": "127.0.0.1:27110",
+   "ugc_events": [
+    "SocialMessageBoats",
+    "RecordingCandleEvent"
+   ]
   }
  ],
  "comment_legacy_var_aliases": "当某个高版本客户端确实读取旧协议键时，在此配置 新键->旧键 的映射，服务端同时下发两个键；0.9.x 客户端不读取这些键，留空即可。",

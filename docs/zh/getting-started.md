@@ -24,7 +24,7 @@ xy-sky-public/
 │   ├── activities.json
 │   └── season_maps.json
 ├── data/
-│   ├── <版本>/             # 0.2.5 / 0.8.3 ~ 0.16.0 的版本判据表
+│   ├── <版本>/             # 0.2.5 / 0.8.3 ~ 0.28.0 的版本判据表
 │   ├── motd.json
 │   ├── update.json
 │   └── *.json

@@ -10,7 +10,8 @@
 | --- | --- |
 | `motd.json` | 登录时弹出的「今日消息」：标题、正文、时间戳模式、按钮 |
 | `vars_base.json` | `/account/get_vars` 接口的基础变量配置 |
-| `update.json` | 热更清单：`secret`、`manifest`（默认空清单） |
+| `update.json` | 经典模块热更清单：`secret`、`manifest`（默认空清单） |
+| `hotupdate.json` | `resource.manifest` 热更通道配置：`enabled`、`cdn_host`、`prefix`（默认关闭） |
 | `lootbox.json` | 随机盒开盒奖励配置 |
 | `shops.json` / `spirit_shops.json` / `generic_shops.json` | 商店与先祖商店数据 |
 | `quest.json` / `daily_quests.json` | 任务定义与每日任务 |
@@ -21,7 +22,9 @@
 | `client_*.json` / `client_anims.dat` | 客户端资源定义（图标、外观、动画等） |
 | `map.json` / `radiance_spawn.json` / `checkpoint_defs.json` | 地图、光翼刷新、存档点定义 |
 | `relationship_abilities.json` / `feeds.json` / `geonotes.json` / `recordings.json` | 关系能力、社交动态、地图留言、留影存储 |
-| `update_files/` | 热更文件目录（默认不存在；需要时新建） |
+| `update_files/` | 经典模块热更文件目录（默认不存在；需要时新建） |
+| `hotupdate/` | `resource.manifest` 清单与资源目录（默认不存在；需要时新建） |
+| `hotgen/` | 扩展代热更目录（默认不存在；需要时新建） |
 
 `data/<版本>/` 下是各版本专属的判据表（`client_collectibles.json`、`client_outfits.json`、`client_constellations.json`、`client_icons.json`、`client_images.json`、`client_anims.dat`、`constellation_shop_unlocks.json`、`client_daily_quests.json`、`client_iap_products.json` 等）。`versions.json` 的 `data_dir` 决定该版本读哪个目录；找不到时回退到 `data/` 顶层同名文件。
 
@@ -82,3 +85,41 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out data/update_si
 - 改任何 JSON 前先备份。
 - 保持 UTF-8 无 BOM；JSON 不支持注释。`"_说明"` 之类的字段是普通键，可保留但不影响逻辑。
 - 商店/任务/活动改动后如果客户端看不到变化，检查是否该版本有专属 `data/<版本>/` 同名文件覆盖了顶层文件。
+
+
+## resource.manifest 热更通道（可选）
+
+面向使用官方 `resource.manifest` 热更的客户端（主要为 0.26–0.28 版本）。默认关闭，不影响普通启动。
+
+1. 新建 `data/hotupdate/resources/`，把要下发的资源按文件名（服务端资源的 SHA-1，小写 40 位十六进制）放入。
+2. 把对应版本的完整 `resource.manifest` 放到 `data/hotupdate/<版本>.manifest`（如 `data/hotupdate/0.28.0.manifest`）；也可用 `default.manifest` 作为兜底。清单是全集，不要发精简裁剪版。
+3. 编辑 `data/hotupdate.json`：
+
+```json
+{
+  "enabled": true,
+  "cdn_host": "cdn.example.com",
+  "prefix": ""
+}
+```
+
+启用后，`/service/auth/api/v1/token` 返回的 `host` / `prefix` 会改写为这里配置的值；客户端随后请求的 `/manifest`、`/live/manifest` 与 `/live/resources/<sha1>` 由本服务端直接应答，未命中返回 404 JSON。关闭时（`enabled: false` 或未配置 `cdn_host`）保持原 token 响应与默认回退行为。
+
+## 扩展代热更通道（可选）
+
+面向带扩展热更加载器的定制客户端，服务端只做静态文件分发：
+
+- `GET /client/hotgen/latest?ver=<版本>`：按查询 `ver` → UA 匹配版本 → `default` 顺序查找 `data/hotgen/<版本>/latest.json`，返回原样 JSON（由客户端验证清单签名）；没有时返回 404 JSON `{"error":"hotgen_not_found"}`。
+- `GET /client/hotgen/file/<gen>/<rel>?ver=<版本>`：返回 `data/hotgen/<版本>/files/<gen>/<rel>` 的字节内容；`gen` 只允许数字，`rel` 禁止 `..`、反斜杠和绝对路径，未命中返回 404 JSON。
+
+目录示例：
+
+```text
+data/hotgen/0.28.0/
+├── latest.json          # 客户端校验的签名清单信封
+└── files/1/
+    ├── hotplugin.dex
+    └── libhotfix.so
+```
+
+服务端不持有签名私钥，也不校验清单内容；请按你的客户端格式离线签名后再发布到 `data/hotgen/`。默认不存在该目录，客户端请求时得到 404 并跳过更新。

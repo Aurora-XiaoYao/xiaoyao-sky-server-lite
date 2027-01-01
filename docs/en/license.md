@@ -10,7 +10,7 @@ Besides `xy-sky-server.exe`, the release zip contains `license.dat` in the same 
 
 ```json
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "exe_sha256": "<SHA-256 of the exe>",
   "sig": "<base64 RSA-SHA256 signature>"
 }
@@ -31,7 +31,7 @@ After the local check, the program sends an HTTP POST to `license.server` from `
 ```json
 {
   "product": "xy-sky-lite",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "platform": "windows-x64",
   "exe_sha256": "<current exe SHA-256>",
   "nonce": "<32 hex chars>"

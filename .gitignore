@@ -15,6 +15,8 @@
 /data/geonotes.json
 /data/recordings.json
 /data/update_files/
+/data/hotgen/
+/data/hotupdate/
 /data/*.jsonl
 /data/update_signing_key.pem
 /data/update_signing_public.pem
