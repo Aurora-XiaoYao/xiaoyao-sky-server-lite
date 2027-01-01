@@ -112,7 +112,7 @@ Starting in v0.2.3, authorization requests include telemetry used for risk and c
 | `history` | First-seen time, launch count, whether the binary hash changed |
 | `loader` | Similar flags collected by the Linux ELF loader / Windows loader when applicable |
 
-These fields are used by the authorization service for history and risk evaluation. **A VM or a single environment flag alone does not cause startup denial**; the public lite build does not automatically poison data, delete files or damage systems based on these flags alone.
+These fields are used by the authorization service for history and risk evaluation. **A VM or a single environment flag alone does not cause startup denial**; the public lite build does not deny startup, limit features or affect normal use based on these flags alone.
 
 ## 4. Layered hardening
 
