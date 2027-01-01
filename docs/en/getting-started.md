@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Windows 10 or later, x64
+- Windows 10 or later x64, or Linux x64 (glibc 2.31+ on mainstream x86_64 distros; the release loader is static musl)
 - Release binary only — no Rust or other runtime needed
 - Optional: Nginx / Caddy for HTTPS reverse proxying
 - Optional: a separate UDP multiplayer backend (not included)
@@ -15,9 +15,9 @@ The executable must sit next to `config/`, `data/` and `responses/`:
 
 ```text
 xy-sky-public/
-├── xy-sky-server.exe       # Windows binary
-├── license.dat             # signed release manifest (ship with exe)
-├── start.bat
+├── xy-sky-server.exe       # Windows binary (xy-sky-server loader on Linux)
+├── license.dat             # signed release manifest (ship with binary)
+├── start.bat               # Windows launcher (use start.sh on Linux)
 ├── config/
 │   ├── config.json
 │   ├── versions.json
@@ -41,8 +41,8 @@ xy-sky-public/
 ## Download and placement
 
 1. Clone the repo to get `config/`, `data/` and `responses/`.
-2. Download `xy-sky-win-x64.zip` from Releases.
-3. Extract into the repo root so `xy-sky-server.exe`, `license.dat` and `config/` sit together.
+2. Download the archive for your platform from Releases: `xy-sky-win-x64.zip` for Windows or `xy-sky-linux-x64.tar.gz` for Linux.
+3. Extract into the repo root so the binary (`xy-sky-server.exe` or `xy-sky-server`), `license.dat` and `config/` sit together.
 
 ## Run
 
@@ -54,10 +54,22 @@ Double-click `start.bat`, or run:
 xy-sky-server.exe
 ```
 
+On Linux:
+
+```bash
+chmod +x xy-sky-server start.sh
+./xy-sky-server
+# or ./start.sh
+```
+
 You can also pass config/root paths:
 
 ```bat
 xy-sky-server.exe --root . --config config/config.json
+```
+
+```bash
+./xy-sky-server --root . --config config/config.json
 ```
 
 ## Verify

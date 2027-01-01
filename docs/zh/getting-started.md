@@ -4,7 +4,7 @@
 
 ## 需要什么
 
-- Windows 10 以上 x64
+- Windows 10 以上 x64，或 Linux x64（glibc 2.31+ / 主流 x86_64 发行版；发行版加载壳为静态 musl）
 - 用发行版程序，不需要安装 Rust 或其他运行时
 - 可选：Nginx / Caddy 做 HTTPS 反向代理
 - 可选：单独的 UDP 联机服务端（本包不包含）
@@ -15,9 +15,9 @@
 
 ```text
 xy-sky-public/
-├── xy-sky-server.exe       # Windows 可执行文件
-├── license.dat             # 发布签名清单（与 exe 一起分发）
-├── start.bat
+├── xy-sky-server.exe       # Windows 可执行文件（或 Linux 下为 xy-sky-server 加载壳）
+├── license.dat             # 发布签名清单（与主程序一起分发）
+├── start.bat               # Windows 启动脚本（Linux 用 start.sh）
 ├── config/
 │   ├── config.json
 │   ├── versions.json
@@ -41,8 +41,8 @@ xy-sky-public/
 ## 下载和放置
 
 1. 克隆仓库，拿到 `config/`、`data/`、`responses/`。
-2. 到 Releases 下载 `xy-sky-win-x64.zip`。
-3. 解压到仓库根目录。最后应该是 `xy-sky-server.exe`、`license.dat` 和 `config/` 并排，而不是套一层文件夹。
+2. 到 Releases 下载对应平台压缩包：Windows 用 `xy-sky-win-x64.zip`，Linux 用 `xy-sky-linux-x64.tar.gz`。
+3. 解压到仓库根目录。最后应该是 `xy-sky-server.exe`（Linux 为 `xy-sky-server`）、`license.dat` 和 `config/` 并排，而不是套一层文件夹。
 
 ## 启动
 
@@ -54,10 +54,22 @@ Windows 双击 `start.bat`，或命令行：
 xy-sky-server.exe
 ```
 
+Linux 运行：
+
+```bash
+chmod +x xy-sky-server start.sh
+./xy-sky-server
+# 或 ./start.sh
+```
+
 也可以指定配置或根目录：
 
 ```bat
 xy-sky-server.exe --root . --config config/config.json
+```
+
+```bash
+./xy-sky-server --root . --config config/config.json
 ```
 
 ## 确认起来了

@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Rust-1.98-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/HTTP-Axum%200.8-6f42c1?style=flat-square" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/WebSocket-Tokio-111111?style=flat-square" alt="WebSocket">
-  <img src="https://img.shields.io/badge/平台-Windows%20x64-0078D6?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/平台-Windows%20x64%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows x64 / Linux x64">
 </p>
 
 <p align="center">
@@ -37,13 +37,15 @@ XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.
 
 ## 快速开始
 
-发行版是编译好的 Windows x64 程序，不需要安装 Rust 或其他运行时。
+发行版提供编译好的 Windows x64 与 Linux x64（静态 musl ELF 加载壳）程序，不需要安装 Rust 或其他运行时。
 
 1. 克隆本仓库（或拿到本目录的 `config/`、`data/`、`responses/`）。
-2. 从 Releases 下载 `xy-sky-win-x64.zip`，解压到仓库根目录：`xy-sky-server.exe`、`license.dat` 要和 `config/` 并排。
+2. 从 Releases 下载对应平台的压缩包并解压到仓库根目录，`license.dat` 要和 `config/` 并排：
+   - Windows：`xy-sky-win-x64.zip`（`xy-sky-server.exe`、`license.dat`、`start.bat`）
+   - Linux：`xy-sky-linux-x64.tar.gz`（`xy-sky-server` 加载壳、`license.dat`、`start.sh`）
 3. 保持 `config/config.json` 里的 `license.server` 指向发布者提供的授权服务地址；本机可先按 [启动授权说明](docs/zh/license.md) 启动授权服务。
 4. 按需修改 `config/config.json`（端口、联机地址、日志等）。
-5. 运行 `xy-sky-server.exe`（Windows 也可以双击 `start.bat`）。
+5. 启动服务：Windows 运行 `xy-sky-server.exe`（或双击 `start.bat`）；Linux 运行 `./xy-sky-server`（或 `./start.sh`）。
 
 默认监听 `5557`。访问 <http://localhost:5557/> 返回 `{"result":"ok"}` 就说明起来了。
 
@@ -52,7 +54,7 @@ curl http://127.0.0.1:5557/
 # {"result":"ok"}
 ```
 
-> 每次启动都会做两层校验：先用 `license.dat` 校验主程序 SHA-256（exe 被改过会直接拒绝启动），再向 `license.server` 申请签名授权；授权失败、超时或服务不可达都会在监听端口前退出。
+> 每次启动都会做完整性校验与在线授权：先用 `license.dat` 校验最终主程序（或 Linux 加载壳）的 SHA-256（被改过会直接拒绝启动），再通过挑战/证明加密协议向 `license.server` 申请签名授权；授权失败、超时或服务不可达都会在监听端口前退出。Windows 载荷在内存中还原，Linux 载荷通过 `memfd` 在内存中执行，磁盘上不释放原始载荷。
 
 本机跑通之后，要让外网客户端连进来，通常需要域名、证书和反向代理；如果还要联机，再单独部署 UDP 服务端。见 [公网部署](docs/zh/deployment.md)。
 

@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Rust-1.98-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/HTTP-Axum%200.8-6f42c1?style=flat-square" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/WebSocket-Tokio-111111?style=flat-square" alt="WebSocket">
-  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows x64 / Linux x64">
 </p>
 
 <p align="center">
@@ -37,13 +37,15 @@ The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
 
 ## Quick start
 
-The release binary is built for Windows x64 and bundles everything it needs; no Rust or other runtime is required.
+Release binaries are provided for Windows x64 and Linux x64 (static musl ELF loader) and bundle everything they need; no Rust or other runtime is required.
 
 1. Clone this repo (or obtain `config/`, `data/` and `responses/`).
-2. Download `xy-sky-win-x64.zip` from Releases and extract it into the repo root: `xy-sky-server.exe` and `license.dat` must sit next to `config/`.
+2. Download the archive for your platform from Releases and extract it into the repo root so that `license.dat` sits next to `config/`:
+   - Windows: `xy-sky-win-x64.zip` (`xy-sky-server.exe`, `license.dat`, `start.bat`)
+   - Linux: `xy-sky-linux-x64.tar.gz` (`xy-sky-server` loader, `license.dat`, `start.sh`)
 3. Keep `license.server` in `config/config.json` pointed at the publisher's authorization service; for local runs see [Startup authorization](docs/en/license.md).
 4. Edit `config/config.json` if needed (port, game address, logging, etc.).
-5. Run `xy-sky-server.exe` (or double-click `start.bat` on Windows).
+5. Start the server: run `xy-sky-server.exe` on Windows (or double-click `start.bat`), or `./xy-sky-server` / `./start.sh` on Linux.
 
 It listens on `5557` by default. Open <http://localhost:5557/> — you should get `{"result":"ok"}`.
 
@@ -52,7 +54,7 @@ curl http://127.0.0.1:5557/
 # {"result":"ok"}
 ```
 
-> Every startup performs two checks: `license.dat` verifies the executable SHA-256 locally (a modified exe refuses to start), then the exe requests a signed authorization token from `license.server`. Denial, timeout or an unreachable server exits before binding the port.
+> Every startup performs an integrity check and online authorization: `license.dat` verifies the final binary (or Linux loader) SHA-256 locally (a modified binary refuses to start), then the client uses a challenge/attestation encrypted protocol to obtain a signed authorization token from `license.server`. Denial, timeout or an unreachable server exits before binding the port. The Windows payload is restored in memory and the Linux payload runs via `memfd` in memory; no raw payload is left on disk.
 
 To expose it to real clients you normally need a domain, a certificate and a reverse proxy; multiplayer additionally needs a separate UDP server. See [Public deployment](docs/en/deployment.md).
 

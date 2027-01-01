@@ -1,6 +1,8 @@
 # ---- release binaries (upload to GitHub Releases, not the repo) ----
 /xy-sky-server.exe
 /xy-sky-win-x64.zip
+/xy-sky-linux-x64.tar.gz
+/xy-sky-server
 /SHA256SUMS.txt
 /dist/
 
