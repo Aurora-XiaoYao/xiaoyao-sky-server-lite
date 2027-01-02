@@ -23,7 +23,7 @@
 
 XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.2.5 / 0.8.3 ~ 0.28.0** 多版本客户端（按 User-Agent 自动匹配版本档案）。账号、登录、会话、好友、聊天、商店、任务、活动、UGC、留影/留言都在一个进程里完成，客户端通过 HTTP 和 WebSocket 连接。
 
-当前公开精简版只包含 **TCP/HTTP（含 WebSocket）游戏接口**：
+本仓库负责 **TCP/HTTP（含 WebSocket）游戏接口**；实时多人联机（房间、移动、状态同步、关卡数据）由配套的独立仓库 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 提供（GPL-3.0），两边分开维护，按 [UDP 联机搭配教程](docs/zh/udp-pairing.md) 搭配运行：
 
 - 一个可执行文件，默认监听 `0.0.0.0:5557`。
 - 账号创建/登录、`/account/*` 游戏接口、玩家 WebSocket `/account/ws`。
@@ -31,6 +31,7 @@ XiaoYao Sky Server 是一个用 Rust 写的《光·遇》服务端，覆盖 **0.
 - 内容热加载：商店、任务、活动、公告等直接改 `data/` 下的 JSON，无需重新编译。
 - 可选的最小 vendorsdk 兼容响应（`/internal/vendorsdk/v3/*`）。
 - 可选的热更能力：经典模块清单与 `sig_cert` 签名（`/client/update/latest`、`/client/seed`）、官方 `resource.manifest` 通道（`/manifest`、`/live/resources/<sha1>`）、扩展代热更通道（`/client/hotgen/latest`、`/client/hotgen/file/<gen>/<rel>`）。
+- 联机 UDP 后端：[xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp)（配套仓库，负责进图后的房间/移动/状态同步，见 [UDP 联机搭配教程](docs/zh/udp-pairing.md)）。
 
 
 > 这是独立社区项目，和 thatgamecompany、网易没有任何隶属或官方合作关系。客户端资源、部署方式和用途请自行确认是否符合当地法律与相关条款。
@@ -56,7 +57,7 @@ curl http://127.0.0.1:5557/
 
 > 每次启动都会做完整性校验与在线授权：先用 `license.dat` 校验最终主程序（或 Linux 加载壳）的 SHA-256（被改过会直接拒绝启动），再通过挑战/证明加密协议向 `license.server` 申请签名授权；授权失败、超时或服务不可达都会在监听端口前退出。Windows 载荷在内存中还原，Linux 载荷通过 `memfd` 在内存中执行，磁盘上不释放原始载荷。
 
-本机跑通之后，要让外网客户端连进来，通常需要域名、证书和反向代理；如果还要联机，再单独部署 UDP 服务端。见 [公网部署](docs/zh/deployment.md)。
+本机跑通之后，要让外网客户端连进来，通常需要域名、证书和反向代理；需要多人联机时，按 [UDP 联机搭配教程](docs/zh/udp-pairing.md) 启动配套的 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 并把 `game_uri` 指过去。公网端口和反代说明见 [公网部署](docs/zh/deployment.md)。
 
 
 ## 配置
@@ -72,11 +73,11 @@ curl http://127.0.0.1:5557/
 ```
 
 - `host` / `port`：HTTP 与 WebSocket 监听地址，默认 `0.0.0.0:5557`。
-- `game_uri`：下发给客户端的联机地址（ENet/UDP）。公开精简版不带 UDP，可先保留占位，接入自己的 UDP 后端后再改。
+- `game_uri`：下发给客户端的联机地址（ENet/UDP）。UDP 联机由配套仓库 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 提供；启动后把它改成 UDP 地址（本机例如 `127.0.0.1:5413`，公网例如 `你的域名:27110`），步骤见 [UDP 联机搭配教程](docs/zh/udp-pairing.md)。
 - `data_dir`、`responses_dir`、`versions_file` 等路径都可以改；相对路径以程序目录为基准。
 - 其余字段见 [配置说明](docs/zh/configuration/README.md)。
 
-`config/versions.json` 里每个版本都有独立 `ua_regex`、`build`、`data_dir` 和 `game_uri`；公开仓库已把 `game_uri` 统一改成 `127.0.0.1:27110` 占位，请按需替换。
+`config/versions.json` 里每个版本都有独立 `ua_regex`、`build`、`data_dir` 和 `game_uri`；公开仓库默认填的是 `127.0.0.1:27110` 占位，请改成你部署的 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 实际地址（不同版本可以指不同 UDP 端口）。
 
 ## 客户端与签名（可选）
 
@@ -91,6 +92,7 @@ curl http://127.0.0.1:5557/
 | --- | --- |
 | [部署与启动](docs/zh/getting-started.md) | 环境要求、目录结构、第一次启动、排查 |
 | [公网部署](docs/zh/deployment.md) | 域名、反向代理、HTTPS、WebSocket、UDP 说明 |
+| [UDP 联机搭配](docs/zh/udp-pairing.md) | 搭配 xiaoyao-sky-udp 启动、`game_uri` 配置、公网端口与校验和说明 |
 | [配置](docs/zh/configuration/README.md) | `config.json` 字段、命令行参数、多版本配置 |
 | [静态内容](docs/zh/content.md) | `data/` 与 `responses/` 改什么、怎么改 |
 | [启动授权](docs/zh/license.md) | `license.dat` 完整性校验、在线授权协议与授权服务 |
@@ -111,7 +113,7 @@ English docs: [docs/en/getting-started.md](docs/en/getting-started.md)
 
 ## 当前状态
 
-公开精简版提供 TCP/HTTP（含 WebSocket）游戏接口，可完成登录、进图、聊天、商店/任务等流程；其他组件不在本包内。
+本仓库提供 TCP/HTTP（含 WebSocket）游戏接口，负责登录、资料、好友、聊天、商店/任务、内容热加载和联机地址下发；实时联机房间由配套仓库 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 提供。
 
 ## 社区
 

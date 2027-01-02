@@ -81,8 +81,8 @@ curl https://live.example.com/
 ## 多版本与联机地址
 
 - `config/versions.json` 按 UA 匹配版本，每个版本有独立的 `data_dir` 和 `game_uri`。
-- `game_uri` 是下发给客户端的 ENet/UDP 联机地址。公开精简版不包含 UDP 服务端，这一项只是占位（默认 `127.0.0.1:27110`）。
-- 需要多人联机时，可另外部署自己的 UDP 服务端，把 `game_uri` 改成实际地址，并放行对应 UDP 端口。
+- `game_uri` 是下发给客户端的 ENet/UDP 联机地址。实时联机 UDP 后端由配套仓库 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) 提供；模板里的 `127.0.0.1:27110` 只是占位。
+- 部署方式、`game_uri` 配置、公网 UDP 端口和校验和选项见 [UDP 联机搭配教程](udp-pairing.md)；把 `game_uri` 改成实际 UDP 地址并放行对应 UDP 端口。
 
 ## 客户端接入注意
 
@@ -106,4 +106,4 @@ curl https://live.example.com/
 
 **进图后联机失败**
 
-公开精简版只提供 TCP/HTTP，不含 UDP 联机后端；需要另外部署并把 `game_uri` 指过去。
+本服务端只负责 TCP/HTTP；请按 [UDP 联机搭配教程](udp-pairing.md) 启动配套的 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp)，并把 `game_uri` 指向它。

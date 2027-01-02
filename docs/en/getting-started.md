@@ -7,7 +7,7 @@
 - Windows 10 or later x64, or Linux x64 (glibc 2.31+ on mainstream x86_64 distros; the release loader is static musl)
 - Release binary only — no Rust or other runtime needed
 - Optional: Nginx / Caddy for HTTPS reverse proxying
-- Optional: a separate UDP multiplayer backend (not included)
+- Optional: companion UDP multiplayer server [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) (separate repository; see the [UDP pairing tutorial](udp-pairing.md))
 
 ## Layout
 
@@ -129,4 +129,4 @@ Malformed JSON under `data/` is treated as an empty object rather than crashing;
 
 **Client cannot connect**
 
-Make sure the client points at the right host and port, and that the firewall allows the HTTP port. Multiplayer additionally requires a UDP backend.
+Make sure the client points at the right host and port, and that the firewall allows the HTTP port. For multiplayer, start the companion xiaoyao-sky-udp as described in the [UDP pairing tutorial](udp-pairing.md) and open its UDP port.

@@ -7,7 +7,7 @@
 - Windows 10 以上 x64，或 Linux x64（glibc 2.31+ / 主流 x86_64 发行版；发行版加载壳为静态 musl）
 - 用发行版程序，不需要安装 Rust 或其他运行时
 - 可选：Nginx / Caddy 做 HTTPS 反向代理
-- 可选：单独的 UDP 联机服务端（本包不包含）
+- 可选：配套 UDP 联机服务端 [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp)（独立仓库，见 [UDP 联机搭配教程](udp-pairing.md)）
 
 ## 目录结构
 
@@ -129,4 +129,4 @@ curl http://localhost:5557/
 
 **客户端连不上**
 
-确认客户端指向的地址和端口与服务端一致。公网部署还要确认防火墙放行了 HTTP 端口；需要联机时另外部署 UDP 服务端。
+确认客户端指向的地址和端口与服务端一致。公网部署还要确认防火墙放行了 HTTP 端口；需要联机时按 [UDP 联机搭配教程](udp-pairing.md) 启动配套的 xiaoyao-sky-udp 并放行 UDP 端口。

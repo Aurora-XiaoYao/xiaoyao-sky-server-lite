@@ -23,7 +23,7 @@
 
 XiaoYao Sky Server is a Rust implementation of an 《Sky: Children of the Light》 game server supporting **0.2.5 / 0.8.3 – 0.28.0** clients (matched automatically by User-Agent). Accounts, login, sessions, friends, chat, shops, quests, events, UGC, recordings and message boats all live in one process. The client talks to it over HTTP and WebSocket.
 
-The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
+This repository handles **TCP/HTTP (with WebSocket) game endpoints**. Real-time multiplayer rooms (roster, movement, state sync, level data) are provided by the companion repository [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) (GPL-3.0); the two repositories stay separate and run together as described in the [UDP pairing tutorial](docs/en/udp-pairing.md):
 
 - One executable, listening on `0.0.0.0:5557` by default.
 - Account create/login, `/account/*` game endpoints, player WebSocket at `/account/ws`.
@@ -31,6 +31,7 @@ The public lite build ships **TCP/HTTP (with WebSocket) game endpoints only**:
 - Hot-reloadable content under `data/` (shops, quests, events, MOTD, etc.).
 - Optional minimal vendorsdk compatibility (`/internal/vendorsdk/v3/*`).
 - Optional update channels: legacy module manifest with `sig_cert` signing (`/client/update/latest`, `/client/seed`), official `resource.manifest` channel (`/manifest`, `/live/resources/<sha1>`), and extended generation channel (`/client/hotgen/latest`, `/client/hotgen/file/<gen>/<rel>`).
+- Multiplayer UDP backend: [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) (companion repository for in-game rooms, movement and state sync; see the [UDP pairing tutorial](docs/en/udp-pairing.md)).
 
 
 > This is an independent community project, not affiliated with or endorsed by thatgamecompany or NetEase. Check that your client resources, deployment and usage are allowed in your situation.
@@ -56,7 +57,7 @@ curl http://127.0.0.1:5557/
 
 > Every startup performs an integrity check and online authorization: `license.dat` verifies the final binary (or Linux loader) SHA-256 locally (a modified binary refuses to start), then the client uses a challenge/attestation encrypted protocol to obtain a signed authorization token from `license.server`. Denial, timeout or an unreachable server exits before binding the port. The Windows payload is restored in memory and the Linux payload runs via `memfd` in memory; no raw payload is left on disk.
 
-To expose it to real clients you normally need a domain, a certificate and a reverse proxy; multiplayer additionally needs a separate UDP server. See [Public deployment](docs/en/deployment.md).
+To expose it to real clients you normally need a domain, a certificate and a reverse proxy. For multiplayer, start the companion [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) as described in the [UDP pairing tutorial](docs/en/udp-pairing.md) and point `game_uri` at it. See [Public deployment](docs/en/deployment.md) for ports and proxying.
 
 
 ## Configuration
@@ -72,11 +73,11 @@ The three fields you are most likely to change in `config/config.json`:
 ```
 
 - `host` / `port`: HTTP and WebSocket listen address (default `0.0.0.0:5557`).
-- `game_uri`: multiplayer address (ENet/UDP) returned to clients. This lite build does not ship UDP; leave the placeholder or point it at your own UDP backend.
+- `game_uri`: multiplayer address (ENet/UDP) returned to clients. The UDP backend is provided by the companion [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp); set this to its address (e.g. `127.0.0.1:5413` locally or `your.domain:27110` publicly), see the [UDP pairing tutorial](docs/en/udp-pairing.md).
 - `data_dir`, `responses_dir`, `versions_file` and other paths are configurable; relative paths are resolved from the program directory.
 - See [Configuration](docs/en/configuration/README.md) for every field.
 
-Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir` and `game_uri`. The public repo sets every `game_uri` to the `127.0.0.1:27110` placeholder; change it for your deployment.
+Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir` and `game_uri`. The public repo defaults every `game_uri` to the `127.0.0.1:27110` placeholder; change it to your [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) address (different versions may use different UDP ports).
 
 ## Client signing (optional)
 
@@ -91,6 +92,7 @@ Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir`
 | --- | --- |
 | [Getting started](docs/en/getting-started.md) | Requirements, layout, first run, troubleshooting |
 | [Public deployment](docs/en/deployment.md) | Domains, reverse proxy, HTTPS, WebSocket, UDP notes |
+| [UDP pairing](docs/en/udp-pairing.md) | Running with xiaoyao-sky-udp, `game_uri`, public ports and checksum notes |
 | [Configuration](docs/en/configuration/README.md) | `config.json` fields, CLI flags, version registry |
 | [Static content](docs/en/content.md) | What is under `data/` and `responses/` and how to edit it |
 | [Startup authorization](docs/en/license.md) | `license.dat` integrity check, online authorization protocol and service |
@@ -111,7 +113,7 @@ Each entry in `config/versions.json` has its own `ua_regex`, `build`, `data_dir`
 
 ## Status
 
-The public lite build provides TCP/HTTP (with WebSocket) game endpoints for login, entering realms, chat, shops and quests. Other components are not part of this package.
+This repository provides TCP/HTTP (with WebSocket) game endpoints for login, profiles, friends, chat, shops/quests, content hot-loading and `game_uri` responses; real-time multiplayer rooms are provided by the companion [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) repository.
 
 ## Community
 

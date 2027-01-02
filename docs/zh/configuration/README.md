@@ -20,6 +20,6 @@
 ## 上线前检查
 
 - `port` 不要和本机其他程序冲突；公网部署建议只监听 `127.0.0.1` 并挂 Nginx / Caddy。
-- `game_uri` 不要留默认 `127.0.0.1:27110`，除非你只在本机折腾或已部署 UDP。
+- `game_uri` 不要留默认 `127.0.0.1:27110`，除非你只在本机折腾或已按 [UDP 联机搭配教程](../udp-pairing.md) 部署配套的 xiaoyao-sky-udp。
 - 每次重新发布 exe 都要重新生成 `license.dat`（绑定 exe 哈希）并把新哈希加入授权服务允许列表；私钥和 `license.dat` 的签名私钥不要提交到公开仓库。
 - 不要把 `data/update_signing_key.pem`、`config/xy_auth_secret.txt` 提交到公开仓库。

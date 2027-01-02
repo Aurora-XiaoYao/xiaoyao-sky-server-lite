@@ -20,6 +20,6 @@ The server reads these files at startup:
 ## Before going public
 
 - Make sure `port` does not conflict; bind `127.0.0.1` behind Nginx / Caddy.
-- Replace the placeholder `game_uri` (`127.0.0.1:27110`) with your real UDP backend if you have one.
+- Replace the placeholder `game_uri` (`127.0.0.1:27110`) with your real UDP backend (companion [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp), see the [UDP pairing tutorial](../udp-pairing.md)).
 - Regenerate `license.dat` for every exe release and add the new hash to the authorization allowlist; keep the signing private key out of the public repo.
 - Never commit `data/update_signing_key.pem` or `config/xy_auth_secret.txt`.

@@ -456,6 +456,6 @@
   }
  ],
  "comment_legacy_var_aliases": "当某个高版本客户端确实读取旧协议键时，在此配置 新键->旧键 的映射，服务端同时下发两个键；0.9.x 客户端不读取这些键，留空即可。",
- "comment_game_uri": "每个版本独立的联机地址（ENet/UDP）；公开精简版不含 UDP 服务端，可先保留本机占位或改成你自己的联机地址。",
+ "comment_game_uri": "每个版本独立的联机地址（ENet/UDP）。UDP 联机由配套仓库 xiaoyao-sky-udp 提供（https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp），启动后把这里改成实际 UDP 地址，见 docs/zh/udp-pairing.md。",
  "comment_data_dir": "data_dir = data/<版本>/ 下的判据表（collectibles/outfits/constellations/icons/images/anims/shop unlocks），服务端只下发该版本存在的名字。"
 }

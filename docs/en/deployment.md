@@ -81,8 +81,8 @@ It should return `{"result":"ok"}`. After the client logs in, check `logs/sessio
 ## Versions and multiplayer address
 
 - `config/versions.json` matches clients by User-Agent; each entry has its own `data_dir` and `game_uri`.
-- `game_uri` is the ENet/UDP address sent to the client. The public lite build does not ship a UDP server; the default `127.0.0.1:27110` is only a placeholder.
-- For multiplayer, deploy your own UDP backend, point `game_uri` at it and open the UDP port.
+- `game_uri` is the ENet/UDP address sent to the client. The real-time UDP backend is provided by the companion repository [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp); `127.0.0.1:27110` in the template is only a placeholder.
+- See the [UDP pairing tutorial](udp-pairing.md) for setup, `game_uri`, public UDP ports and checksum options; point `game_uri` at your UDP address and open the UDP port.
 
 ## Client notes
 
@@ -105,4 +105,4 @@ Certificate does not cover the domain or is untrusted. Self-signed certificates 
 
 **In-game multiplayer fails**
 
-The lite build has no UDP backend; deploy one and update `game_uri`.
+This server only handles TCP/HTTP; start the companion [xiaoyao-sky-udp](https://github.com/Aurora-XiaoYao/xiaoyao-sky-udp) as described in the [UDP pairing tutorial](udp-pairing.md) and point `game_uri` at it.

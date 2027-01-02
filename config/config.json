@@ -1,5 +1,5 @@
 {
-  "_readme": "公开精简版配置：只监听 TCP/HTTP（含 WebSocket）。相对路径都以程序所在目录（或 --root）为基准。字段说明见 docs/zh/configuration/config.md。",
+  "_readme": "配置：本服务端负责 TCP/HTTP（含 WebSocket），实时联机 UDP 由配套仓库 xiaoyao-sky-udp 提供，搭配方法见 docs/zh/udp-pairing.md。相对路径都以程序所在目录（或 --root）为基准。字段说明见 docs/zh/configuration/config.md。",
   "host": "0.0.0.0",
   "port": 5557,
   "backlog": 4096,

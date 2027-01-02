@@ -6,6 +6,7 @@ README 里只放简介和快速开始，具体内容在这里。
 
 - [部署与启动](zh/getting-started.md)
 - [公网部署](zh/deployment.md)
+- [UDP 联机搭配](zh/udp-pairing.md)
 - [配置](zh/configuration/README.md)
   - [config.json](zh/configuration/config.md)
 - [静态内容](zh/content.md)
@@ -16,6 +17,7 @@ README 里只放简介和快速开始，具体内容在这里。
 
 - [Getting started](en/getting-started.md)
 - [Public deployment](en/deployment.md)
+- [UDP pairing](en/udp-pairing.md)
 - [Configuration](en/configuration/README.md)
   - [config.json](en/configuration/config.md)
 - [Static content](en/content.md)
